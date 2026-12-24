@@ -75,15 +75,15 @@ pub fn show(app: &AppHandle) {
         eprintln!("could not move the panel: {error}");
     }
     reveal(app);
+    let _ = app.emit("panel-shown", ());
 }
 
-/// Shows the panel where it already is.
+/// Shows the panel where it already is, without telling it to reload.
 pub fn reveal(app: &AppHandle) {
     let Some(window) = panel(app) else { return };
     if let Err(error) = window.show().and_then(|()| window.set_focus()) {
         eprintln!("could not show the panel: {error}");
     }
-    let _ = app.emit("panel-shown", ());
 }
 
 pub fn hide(app: &AppHandle) {

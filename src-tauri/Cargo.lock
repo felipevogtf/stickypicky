@@ -2625,6 +2625,7 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
  "thiserror 2.0.24",
+ "tokio",
  "windows",
 ]
 

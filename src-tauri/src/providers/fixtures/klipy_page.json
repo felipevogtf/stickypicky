@@ -1,0 +1,33 @@
+{
+  "result": true,
+  "data": {
+    "data": [
+      {
+        "id": 6914457558367152,
+        "slug": "zeta-sticker",
+        "title": "Zeta Sticker",
+        "file": {
+          "hd": { "gif": { "url": "https://static.klipy.com/ii/a/hd.gif", "width": 189, "height": 200, "size": 19826 } },
+          "md": { "gif": { "url": "https://static.klipy.com/ii/a/md.gif" }, "webp": { "url": "https://static.klipy.com/ii/a/md.webp" } },
+          "sm": { "gif": { "url": "https://static.klipy.com/ii/a/sm.gif" }, "webp": { "url": "https://static.klipy.com/ii/a/sm.webp?k=1" } },
+          "xs": { "webp": { "url": "https://static.klipy.com/ii/a/xs.webp" } }
+        },
+        "tags": [],
+        "type": "sticker",
+        "blur_preview": "data:image/jpeg;base64,AAAA"
+      },
+      { "type": "ad", "content": "<div></div>", "width": 300, "height": 250 },
+      { "slug": 42, "title": "Broken", "file": {} },
+      {
+        "id": 2,
+        "slug": "alpha-sticker",
+        "title": "Alpha Sticker",
+        "file": { "sm": { "gif": { "url": "https://static1.klipy.com/ii/b/sm.gif" } } },
+        "type": "sticker"
+      }
+    ],
+    "current_page": 1,
+    "per_page": 24,
+    "has_next": true
+  }
+}

@@ -37,7 +37,11 @@ Eventos de Rust al panel: `panel-shown` (enfocar el buscador y recargar) y `open
 
 - **`use_sticker` recibe un identificador, no una URL ni una ruta.** Así el panel no puede hacer que Rust descargue o abra cualquier cosa.
 - **Orden al pegar:** copiar, ocultar el panel, devolver el foco, comprobarlo y recién entonces enviar `Ctrl + V`. Si el foco no volvió, el panel reaparece
-  con el error `copiedOnly`. Nunca se envía `Enter`.
+  con el error `copiedOnly`, sin emitir `panel-shown` para no recargar. Igual si la app de destino corre como administrador, porque Windows descarta las
+  teclas sin avisar. Nunca se envía `Enter`.
+- **Si el panel se cierra mientras un sticker se descarga, no se copia ni se pega nada.**
+- **Los ajustes y favoritos** son `settings.json` y `favorites.json` en la carpeta de configuración de la app. Se escriben de forma atómica; uno dañado se
+  renombra a `.bak`. Si guardar falla, el comando falla y en memoria queda lo que hay en disco.
 - **Imagen fija:** se copia como `PNG` y `CF_DIBV5`. **Animada:** como archivo (`CF_HDROP`), porque un mapa de bits no guarda cuadros.
 - **KLIPY prohíbe guardar copias, reordenar, filtrar o mezclar sus resultados.** Los favoritos guardan solo su identificador, sus grillas van aparte y el
   archivo temporal para pegar un animado se borra solo. Reglas: https://docs.klipy.com/integration-requirements

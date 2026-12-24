@@ -46,40 +46,18 @@ pub struct Favorites {
     pub klipy_error: Option<AppError>,
 }
 
-/// A sticker that is on disk and ready to be put on the clipboard.
-#[derive(Debug, Clone)]
-pub struct ResolvedSticker {
-    pub path: PathBuf,
-    pub animated: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PasteFormat {
-    Image,
-    File,
-}
-
-impl PasteFormat {
-    /// A bitmap cannot hold frames, so animated stickers travel as files.
-    pub fn for_sticker(animated: bool) -> Self {
-        if animated {
-            Self::File
-        } else {
-            Self::Image
-        }
-    }
+/// A sticker ready for the clipboard. A bitmap cannot hold frames, so animated ones travel as files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResolvedSticker {
+    AsFile(PathBuf),
+    /// Encoded bytes of a single picture.
+    AsImage(Vec<u8>),
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-
-    #[test]
-    fn animated_goes_as_file_and_still_as_image() {
-        assert_eq!(PasteFormat::for_sticker(true), PasteFormat::File);
-        assert_eq!(PasteFormat::for_sticker(false), PasteFormat::Image);
-    }
 
     #[test]
     fn serializes_like_the_panel_model() -> serde_json::Result<()> {

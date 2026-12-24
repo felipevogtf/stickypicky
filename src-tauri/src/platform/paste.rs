@@ -43,7 +43,7 @@ fn send(inputs: &[INPUT]) -> bool {
     sent as usize == inputs.len()
 }
 
-/// False if Windows did not accept every key. It cannot detect an elevated target that ignores them.
+/// False if Windows did not accept every key. An elevated target is ruled out before, by `focus::accepts_input`.
 pub fn send_paste() -> bool {
     let held: Vec<_> = MODIFIERS
         .into_iter()

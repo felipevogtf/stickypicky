@@ -1,6 +1,10 @@
 mod commands;
 pub mod domain;
 pub mod platform;
+mod providers;
+mod storage;
+#[cfg(test)]
+mod test_dir;
 
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -8,7 +12,7 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-use commands::AppState;
+use commands::{lock, AppState, Library};
 use platform::focus::FocusTarget;
 use platform::tray::{self, TrayAction};
 use platform::{hotkey, window};
@@ -43,11 +47,19 @@ fn on_tray(app: &AppHandle, action: TrayAction) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let app = app.handle();
+    let temp = std::env::temp_dir().join("pegatina");
+    let library = Library::open(&app.path().app_config_dir()?, temp)?;
+    if let Some(folder) = library.folder() {
+        commands::allow_folder(app, &folder);
+    }
+    let shortcut = library.shortcut();
+    app.manage(library);
+
     let autostart = app.autolaunch().is_enabled().unwrap_or(false);
     tray::create(app, autostart, on_tray)?;
     // A taken shortcut must not stop the app: the tray stays usable and Ajustes shows the error.
-    if let Err(error) = hotkey::register(app, hotkey::DEFAULT) {
-        app.state::<AppState>().preferences().shortcut_error = Some(error);
+    if let Err(error) = hotkey::register(app, &shortcut) {
+        *lock(&app.state::<AppState>().shortcut_error) = Some(error);
     }
     Ok(())
 }
