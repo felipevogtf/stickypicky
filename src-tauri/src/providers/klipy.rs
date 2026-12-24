@@ -1,4 +1,4 @@
-//! Stickers from KLIPY. Its terms: https://docs.klipy.com/integration-requirements
+//! Stickers and GIFs from KLIPY. Its terms: https://docs.klipy.com/integration-requirements
 //!
 //! The key travels in the URL, so no error or log may carry a URL.
 
@@ -18,7 +18,8 @@ use crate::domain::{AppError, ResolvedSticker, Sticker, StickerPage, StickerSour
 
 const API: &str = "https://api.klipy.com";
 const MEDIA_HOSTS: [&str; 3] = ["static.klipy.com", "static1.klipy.com", "static2.klipy.com"];
-const PER_PAGE: &str = "24";
+/// What the search accepts.
+const PER_PAGE: std::ops::RangeInclusive<u32> = 8..=50;
 /// The documentation sets no limit for `slugs`; this keeps the URL reasonable.
 const SLUGS_PER_CALL: usize = 50;
 const REMEMBERED: usize = 1000;
@@ -29,6 +30,37 @@ const TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 const TEMP_LIFETIME: Duration = Duration::from_secs(5 * 60);
 
 const UNEXPECTED: AppError = AppError::Unexpected("KLIPY no respondió como se esperaba.");
+
+/// The two KLIPY catalogs in use: same API, different path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Catalog {
+    Stickers,
+    Gifs,
+}
+
+impl Catalog {
+    pub fn of(source: StickerSource) -> Option<Self> {
+        match source {
+            StickerSource::Local => None,
+            StickerSource::Klipy => Some(Self::Stickers),
+            StickerSource::KlipyGif => Some(Self::Gifs),
+        }
+    }
+
+    pub fn source(self) -> StickerSource {
+        match self {
+            Self::Stickers => StickerSource::Klipy,
+            Self::Gifs => StickerSource::KlipyGif,
+        }
+    }
+
+    fn path(self) -> &'static str {
+        match self {
+            Self::Stickers => "stickers",
+            Self::Gifs => "gifs",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 struct Item {
@@ -49,10 +81,14 @@ impl Item {
         })
     }
 
-    fn sticker(&self) -> Option<Sticker> {
-        let preview = self.url(&["sm", "xs", "md", "hd"], &["webp", "gif"])?;
+    fn preview(&self) -> Option<&str> {
+        self.url(&["sm", "xs", "md", "hd"], &["webp", "gif"])
+    }
+
+    fn sticker(&self, catalog: Catalog) -> Option<Sticker> {
+        let preview = self.preview()?;
         Some(Sticker {
-            source: StickerSource::Klipy,
+            source: catalog.source(),
             id: self.slug.clone(),
             title: self.title.clone(),
             preview: preview.to_owned(),
@@ -72,7 +108,7 @@ fn parse(body: &[u8]) -> Result<(Vec<Item>, bool), AppError> {
     let items = items
         .iter()
         .filter_map(|item| Item::deserialize(item).ok())
-        .filter(|item| item.sticker().is_some())
+        .filter(|item| item.preview().is_some())
         .collect();
     let has_next = data.get("has_next").and_then(Value::as_bool);
     Ok((items, has_next.unwrap_or(false)))
@@ -118,22 +154,24 @@ async fn read_capped(mut response: Response, limit: usize) -> Result<Vec<u8>, Ap
     Ok(body)
 }
 
+type Key = (Catalog, String);
+
 /// What this session already knows, so that the same call is not made twice.
 #[derive(Default)]
 struct Seen {
     /// `None`: KLIPY no longer has it.
-    items: HashMap<String, Option<Item>>,
-    oldest: VecDeque<String>,
+    items: HashMap<Key, Option<Item>>,
+    oldest: VecDeque<Key>,
 }
 
 impl Seen {
-    fn remember(&mut self, slug: String, item: Option<Item>) {
-        if self.items.insert(slug.clone(), item).is_none() {
-            self.oldest.push_back(slug);
+    fn remember(&mut self, key: Key, item: Option<Item>) {
+        if self.items.insert(key.clone(), item).is_none() {
+            self.oldest.push_back(key);
         }
         while self.oldest.len() > REMEMBERED {
-            if let Some(slug) = self.oldest.pop_front() {
-                self.items.remove(&slug);
+            if let Some(key) = self.oldest.pop_front() {
+                self.items.remove(&key);
             }
         }
     }
@@ -184,12 +222,12 @@ impl Klipy {
         *self.seen() = Seen::default();
     }
 
-    fn endpoint(&self, key: &str, name: &str) -> Url {
+    fn endpoint(&self, key: &str, catalog: Catalog, name: &str) -> Url {
         let mut url = self.api.clone();
         // Pushed as a segment, so that a strange key cannot change the path.
         if let Ok(mut path) = url.path_segments_mut() {
             path.pop_if_empty()
-                .extend(["api", "v1", key, "stickers", name]);
+                .extend(["api", "v1", key, catalog.path(), name]);
         }
         url
     }
@@ -218,10 +256,19 @@ impl Klipy {
     }
 
     /// An empty query lists what is trending.
-    pub async fn search(&self, key: &str, query: &str, page: u32) -> Result<StickerPage, AppError> {
+    pub async fn search(
+        &self,
+        key: &str,
+        catalog: Catalog,
+        query: &str,
+        page: u32,
+        per_page: u32,
+    ) -> Result<StickerPage, AppError> {
+        let per_page = per_page.clamp(*PER_PAGE.start(), *PER_PAGE.end());
         let query = query.trim();
         let mut url = self.endpoint(
             key,
+            catalog,
             if query.is_empty() {
                 "trending"
             } else {
@@ -232,17 +279,20 @@ impl Klipy {
             let mut pairs = url.query_pairs_mut();
             pairs
                 .append_pair("page", &page.max(1).to_string())
-                .append_pair("per_page", PER_PAGE)
+                .append_pair("per_page", &per_page.to_string())
                 .append_pair("content_filter", "medium");
             if !query.is_empty() {
                 pairs.append_pair("q", query);
             }
         }
         let (items, has_next) = self.call(url).await?;
-        let stickers = items.iter().filter_map(Item::sticker).collect();
+        let stickers = items
+            .iter()
+            .filter_map(|item| item.sticker(catalog))
+            .collect();
         let mut seen = self.seen();
         for item in items {
-            seen.remember(item.slug.clone(), Some(item));
+            seen.remember((catalog, item.slug.clone()), Some(item));
         }
         Ok(StickerPage {
             items: stickers,
@@ -255,6 +305,7 @@ impl Klipy {
     async fn items(
         &self,
         key: Option<&str>,
+        catalog: Catalog,
         slugs: &[String],
     ) -> (HashMap<String, Item>, Option<AppError>) {
         let mut found = HashMap::new();
@@ -262,7 +313,7 @@ impl Klipy {
         {
             let seen = self.seen();
             for slug in slugs {
-                match seen.items.get(slug) {
+                match seen.items.get(&(catalog, slug.clone())) {
                     Some(Some(item)) => {
                         found.insert(slug.clone(), item.clone());
                     }
@@ -275,7 +326,7 @@ impl Klipy {
             let Some(key) = key else {
                 return (found, Some(AppError::NoKey));
             };
-            let mut url = self.endpoint(key, "items");
+            let mut url = self.endpoint(key, catalog, "items");
             url.query_pairs_mut().append_pair("slugs", &chunk.join(","));
             let items = match self.call(url).await {
                 Ok((items, _)) => items,
@@ -284,7 +335,7 @@ impl Klipy {
             let mut seen = self.seen();
             for &slug in chunk {
                 let item = items.iter().find(|item| item.slug == slug).cloned();
-                seen.remember(slug.to_owned(), item.clone());
+                seen.remember((catalog, slug.to_owned()), item.clone());
                 if let Some(item) = item {
                     found.insert(slug.to_owned(), item);
                 }
@@ -297,12 +348,13 @@ impl Klipy {
     pub async fn favorites(
         &self,
         key: Option<&str>,
+        catalog: Catalog,
         slugs: &[String],
     ) -> (Vec<Sticker>, Option<AppError>) {
-        let (found, error) = self.items(key, slugs).await;
+        let (found, error) = self.items(key, catalog, slugs).await;
         let stickers = slugs
             .iter()
-            .filter_map(|slug| found.get(slug)?.sticker())
+            .filter_map(|slug| found.get(slug)?.sticker(catalog))
             .collect();
         (stickers, error)
     }
@@ -323,10 +375,11 @@ impl Klipy {
     pub async fn resolve(
         &self,
         key: Option<&str>,
+        catalog: Catalog,
         slug: &str,
     ) -> Result<ResolvedSticker, AppError> {
         let slugs = [slug.to_owned()];
-        let (mut found, error) = self.items(key, &slugs).await;
+        let (mut found, error) = self.items(key, catalog, &slugs).await;
         let item = found
             .remove(slug)
             .ok_or_else(|| error.unwrap_or(AppError::NotFound))?;
@@ -404,7 +457,10 @@ mod tests {
     fn keeps_order_and_skips_only_what_cannot_be_read() -> TestResult {
         let (items, has_next) = parse(PAGE)?;
         assert!(has_next);
-        let stickers: Vec<_> = items.iter().filter_map(Item::sticker).collect();
+        let stickers: Vec<_> = items
+            .iter()
+            .filter_map(|item| item.sticker(Catalog::Stickers))
+            .collect();
         assert_eq!(stickers.len(), 2);
         assert_eq!(stickers[0].id, "zeta-sticker");
         assert_eq!(stickers[0].title, "Zeta Sticker");
@@ -428,7 +484,7 @@ mod tests {
         let dir = TestDir::new("klipy-search")?;
         let (url, request) = serve("200 OK", PAGE)?;
         let klipy = client(&url, &dir)?;
-        let page = run(klipy.search(KEY, " gato & pez ", 2))??;
+        let page = run(klipy.search(KEY, Catalog::Stickers, " gato & pez ", 2, 24))??;
         assert_eq!(page.items.len(), 2);
         assert_eq!(
             request.join().map_err(|_| "server")?,
@@ -436,14 +492,36 @@ mod tests {
         );
         // Both are known now: no call is needed, not even a key.
         let slugs = ["alpha-sticker".to_owned(), "zeta-sticker".to_owned()];
-        let (favorites, error) = run(klipy.favorites(None, &slugs))?;
+        let (favorites, error) = run(klipy.favorites(None, Catalog::Stickers, &slugs))?;
         assert_eq!(error, None);
         assert_eq!(favorites[0].id, "alpha-sticker");
         assert_eq!(favorites[1].id, "zeta-sticker");
         klipy.forget();
-        let (favorites, error) = run(klipy.favorites(None, &slugs))?;
+        let (favorites, error) = run(klipy.favorites(None, Catalog::Stickers, &slugs))?;
         assert!(favorites.is_empty());
         assert_eq!(error, Some(AppError::NoKey));
+        Ok(())
+    }
+
+    #[test]
+    fn gifs_use_their_own_path_and_are_not_confused_with_stickers() -> TestResult {
+        let dir = TestDir::new("klipy-gifs")?;
+        let (url, request) = serve("200 OK", PAGE)?;
+        let klipy = client(&url, &dir)?;
+        // Fewer than the API accepts.
+        let page = run(klipy.search(KEY, Catalog::Gifs, "", 1, 3))??;
+        assert_eq!(page.items[0].source, StickerSource::KlipyGif);
+        assert_eq!(
+            request.join().map_err(|_| "server")?,
+            format!(
+                "GET /api/v1/{KEY}/gifs/trending?page=1&per_page=8&content_filter=medium HTTP/1.1"
+            )
+        );
+        let slugs = ["zeta-sticker".to_owned()];
+        let (gifs, error) = run(klipy.favorites(None, Catalog::Gifs, &slugs))?;
+        assert_eq!((gifs.len(), error), (1, None));
+        let (stickers, error) = run(klipy.favorites(None, Catalog::Stickers, &slugs))?;
+        assert_eq!((stickers.len(), error), (0, Some(AppError::NoKey)));
         Ok(())
     }
 
@@ -453,14 +531,14 @@ mod tests {
         let (url, request) = serve("200 OK", PAGE)?;
         let klipy = client(&url, &dir)?;
         let slugs = ["alpha-sticker".to_owned(), "gone".to_owned()];
-        let (favorites, error) = run(klipy.favorites(Some(KEY), &slugs))?;
+        let (favorites, error) = run(klipy.favorites(Some(KEY), Catalog::Stickers, &slugs))?;
         assert_eq!((favorites.len(), error), (1, None));
         assert_eq!(
             request.join().map_err(|_| "server")?,
             format!("GET /api/v1/{KEY}/stickers/items?slugs=alpha-sticker%2Cgone HTTP/1.1")
         );
         // The server is gone, so a second call would fail.
-        let (favorites, error) = run(klipy.favorites(Some(KEY), &slugs))?;
+        let (favorites, error) = run(klipy.favorites(Some(KEY), Catalog::Stickers, &slugs))?;
         assert_eq!((favorites.len(), error), (1, None));
         Ok(())
     }
@@ -484,7 +562,7 @@ mod tests {
             let (url, _request) = serve(status, body)?;
             let klipy = client(&url, &dir)?;
             assert_eq!(
-                run(klipy.search(KEY, "", 1))?.err(),
+                run(klipy.search(KEY, Catalog::Stickers, "", 1, 24))?.err(),
                 Some(expected),
                 "{status}"
             );
@@ -498,7 +576,7 @@ mod tests {
         // Bound and released at once: nothing listens there.
         let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
         let klipy = client(&format!("http://{address}"), &dir)?;
-        let url = klipy.endpoint(KEY, "trending");
+        let url = klipy.endpoint(KEY, Catalog::Stickers, "trending");
         assert!(url.as_str().contains(KEY));
         let Err(error) = run(klipy.get(url))? else {
             return Err("the request should fail".into());
@@ -509,7 +587,7 @@ mod tests {
         assert_eq!(error, AppError::Offline);
         assert!(!format!("{error} {error:?}").contains(KEY));
         assert_eq!(
-            run(klipy.search(KEY, "", 1))?.err(),
+            run(klipy.search(KEY, Catalog::Stickers, "", 1, 24))?.err(),
             Some(AppError::Offline)
         );
         Ok(())
@@ -520,7 +598,9 @@ mod tests {
         let dir = TestDir::new("klipy-path")?;
         let klipy = client(API, &dir)?;
         assert_eq!(
-            klipy.endpoint("a/b?c#d", "search").as_str(),
+            klipy
+                .endpoint("a/b?c#d", Catalog::Stickers, "search")
+                .as_str(),
             "https://api.klipy.com/api/v1/a%2Fb%3Fc%23d/stickers/search"
         );
         Ok(())

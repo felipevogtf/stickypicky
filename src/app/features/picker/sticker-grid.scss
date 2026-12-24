@@ -1,14 +1,15 @@
 .cells {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding-block-end: 4px;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 6px;
+  padding-block-end: 6px;
 }
 
 .cell {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: var(--radius);
+  transition: background-color 120ms;
   scroll-margin-block: 32px 4px;
   content-visibility: auto;
   contain-intrinsic-size: auto 94px;
@@ -26,10 +27,12 @@
 
 .sticker {
   display: grid;
+  /* Definite tracks: otherwise a square picture outgrows a shorter cell. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 100%;
   height: 100%;
-  padding: 8px;
+  padding: 6px;
   border: 0;
   background: none;
   cursor: pointer;
@@ -39,6 +42,20 @@
     height: 100%;
     object-fit: contain;
   }
+}
+
+/* Three sections fit in the panel. */
+:host(.compact) .cell {
+  aspect-ratio: 10 / 7;
+}
+
+/* Pictures without transparency need no margin of their own. */
+.gifs .sticker {
+  padding: 3px;
+}
+
+:host(:not(.compact)) .gifs .cell {
+  aspect-ratio: 4 / 3;
 }
 
 svg {
@@ -88,24 +105,47 @@ svg {
 }
 
 .heading {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  height: 28px;
-  background: var(--bg);
-  font-weight: 600;
+  gap: 8px;
+  height: 30px;
+
+  h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
 }
 
-.attribution,
+.attribution {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.more {
+  min-height: 26px;
+  margin-inline-start: auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
 .message {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-}
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 10px;
 
-.message {
-  margin: 4px 0 12px;
+  p {
+    margin: 0;
+  }
 }

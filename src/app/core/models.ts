@@ -1,4 +1,6 @@
-export type StickerSource = 'local' | 'klipy';
+/** `klipy` is a KLIPY sticker. */
+export type StickerSource = 'local' | 'klipy' | 'klipyGif';
+export type KlipySource = Exclude<StickerSource, 'local'>;
 export type UseMode = 'paste' | 'copy';
 
 export interface Sticker {
@@ -18,6 +20,7 @@ export interface StickerPage {
 export interface Favorites {
   local: Sticker[];
   klipy: Sticker[];
+  klipyGifs: Sticker[];
   /** Set when KLIPY favorites could not be loaded; local ones are still returned. */
   klipyError: AppError | null;
 }

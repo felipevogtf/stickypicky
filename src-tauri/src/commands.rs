@@ -13,7 +13,7 @@ use crate::domain::{
 };
 use crate::platform::focus::{self, FocusTarget};
 use crate::platform::{clipboard, hotkey, paste, tray, window};
-use crate::providers::klipy::Klipy;
+use crate::providers::klipy::{Catalog, Klipy};
 use crate::providers::{local, still};
 use crate::storage::favorites::{self, FavoriteList};
 use crate::storage::settings::{self, Saved};
@@ -104,17 +104,16 @@ async fn resolve_sticker(
     id: String,
 ) -> Result<ResolvedSticker, AppError> {
     let library = app.state::<Library>();
-    match source {
-        StickerSource::Klipy => library.klipy.resolve(klipy_key()?.as_deref(), &id).await,
-        StickerSource::Local => {
-            let app = app.clone();
-            blocking(move || {
-                let library = app.state::<Library>();
-                local::resolve(library.folder().as_deref(), &id)
-            })
-            .await
-        }
+    if let Some(catalog) = Catalog::of(source) {
+        let key = klipy_key()?;
+        return library.klipy.resolve(key.as_deref(), catalog, &id).await;
     }
+    let app = app.clone();
+    blocking(move || {
+        let library = app.state::<Library>();
+        local::resolve(library.folder().as_deref(), &id)
+    })
+    .await
 }
 
 fn copy_to_clipboard(app: &AppHandle, sticker: &ResolvedSticker) -> Result<(), AppError> {
@@ -228,13 +227,42 @@ pub async fn list_local(app: AppHandle, query: String) -> Result<Vec<Sticker>, A
 #[tauri::command]
 pub async fn search_klipy(
     library: State<'_, Library>,
+    source: StickerSource,
     query: String,
     page: u32,
+    per_page: u32,
 ) -> Result<StickerPage, AppError> {
+    let catalog = Catalog::of(source).ok_or(AppError::Unexpected("Eso no es de KLIPY."))?;
     let key = klipy_key()?.ok_or(AppError::NoKey)?;
-    let mut result = library.klipy.search(&key, &query, page).await?;
+    let mut result = library
+        .klipy
+        .search(&key, catalog, &query, page, per_page)
+        .await?;
     library.favorites().mark(&mut result.items);
     Ok(result)
+}
+
+/// The favorites of one KLIPY catalog, or why they are missing.
+async fn klipy_favorites(
+    library: &Library,
+    favorites: &FavoriteList,
+    catalog: Catalog,
+) -> (Vec<Sticker>, Option<AppError>) {
+    let slugs = favorites.ids(catalog.source());
+    if slugs.is_empty() {
+        return (Vec::new(), None);
+    }
+    let (mut stickers, error) = match klipy_key() {
+        Ok(key) => {
+            library
+                .klipy
+                .favorites(key.as_deref(), catalog, &slugs)
+                .await
+        }
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    favorites.mark(&mut stickers);
+    (stickers, error)
 }
 
 #[tauri::command]
@@ -255,21 +283,14 @@ pub async fn list_favorites(app: AppHandle) -> Result<Favorites, AppError> {
     .await?;
     let library = app.state::<Library>();
     let favorites = library.favorites();
-    let slugs = favorites.ids(StickerSource::Klipy);
-    let (mut klipy, klipy_error) = if slugs.is_empty() {
-        (Vec::new(), None)
-    } else {
-        match klipy_key() {
-            Ok(key) => library.klipy.favorites(key.as_deref(), &slugs).await,
-            Err(error) => (Vec::new(), Some(error)),
-        }
-    };
     favorites.mark(&mut local);
-    favorites.mark(&mut klipy);
+    let (klipy, error) = klipy_favorites(&library, &favorites, Catalog::Stickers).await;
+    let (klipy_gifs, gifs_error) = klipy_favorites(&library, &favorites, Catalog::Gifs).await;
     Ok(Favorites {
         local,
         klipy,
-        klipy_error,
+        klipy_gifs,
+        klipy_error: error.or(gifs_error),
     })
 }
 

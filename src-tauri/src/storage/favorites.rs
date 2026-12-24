@@ -55,7 +55,19 @@ pub fn open(dir: &Path) -> JsonStore<FavoriteList> {
 mod tests {
     use super::*;
     use crate::test_dir::TestDir;
-    use StickerSource::{Klipy, Local};
+    use StickerSource::{Klipy, KlipyGif, Local};
+
+    #[test]
+    fn reads_the_file_from_before_gifs() -> serde_json::Result<()> {
+        let saved = r#"[{"source":"local","id":"a.png"},{"source":"klipy","id":"slug"}]"#;
+        let mut list: FavoriteList = serde_json::from_str(saved)?;
+        assert_eq!(list.ids(Klipy), ["slug"]);
+        // A GIF and a sticker may share the identifier.
+        list.set(KlipyGif, "slug", true);
+        list.set(Klipy, "slug", false);
+        assert!(list.contains(KlipyGif, "slug") && !list.contains(Klipy, "slug"));
+        Ok(())
+    }
 
     #[test]
     fn keeps_newest_first_and_survives_a_restart() -> std::io::Result<()> {

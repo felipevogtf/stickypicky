@@ -15,18 +15,20 @@ const page = (id: string, hasNext = false): StickerPage => ({
 });
 
 describe('KlipyFeed', () => {
-  const searchKlipy = vi.fn<(query: string, page: number) => Promise<StickerPage>>();
+  const searchKlipy = vi.fn<StickerApi['searchKlipy']>();
   let feed: KlipyFeed;
   const ids = () => feed.items().map((item) => item.id);
   const wait = () => vi.advanceTimersByTimeAsync(KLIPY_DEBOUNCE_MS);
 
   beforeEach(() => {
     vi.useFakeTimers();
-    searchKlipy.mockReset().mockImplementation(async (query, number) => page(`${query}${number}`));
+    searchKlipy
+      .mockReset()
+      .mockImplementation(async (_source, query, number) => page(`${query}${number}`));
     TestBed.configureTestingModule({
-      providers: [KlipyFeed, { provide: StickerApi, useValue: { searchKlipy } }],
+      providers: [{ provide: StickerApi, useValue: { searchKlipy } }],
     });
-    feed = TestBed.inject(KlipyFeed);
+    feed = TestBed.runInInjectionContext(() => new KlipyFeed('klipy', 24));
   });
   afterEach(() => vi.useRealTimers());
 
@@ -40,13 +42,15 @@ describe('KlipyFeed', () => {
     await vi.advanceTimersByTimeAsync(KLIPY_DEBOUNCE_MS - 1);
     feed.search('cat');
     await wait();
-    expect(searchKlipy.mock.calls).toEqual([['cat', 1]]);
+    expect(searchKlipy.mock.calls).toEqual([['klipy', 'cat', 1, 24]]);
     expect(ids()).toEqual(['cat1']);
   });
 
   it('never lets a late answer overwrite a newer one', async () => {
     const resolve: Record<string, (value: StickerPage) => void> = {};
-    searchKlipy.mockImplementation((query) => new Promise((done) => (resolve[query] = done)));
+    searchKlipy.mockImplementation(
+      (_source, query) => new Promise((done) => (resolve[query] = done)),
+    );
     feed.search('old');
     await wait();
     feed.search('new');
@@ -59,7 +63,9 @@ describe('KlipyFeed', () => {
   });
 
   it('reuses cached queries, including their extra pages', async () => {
-    searchKlipy.mockImplementation(async (query, number) => page(`${query}${number}`, true));
+    searchKlipy.mockImplementation(async (_source, query, number) =>
+      page(`${query}${number}`, true),
+    );
     feed.search('');
     await wait();
     feed.loadMore();
@@ -83,7 +89,9 @@ describe('KlipyFeed', () => {
   });
 
   it('asks for a pending page only once and appends it once', async () => {
-    searchKlipy.mockImplementation(async (query, number) => page(`${query}${number}`, true));
+    searchKlipy.mockImplementation(async (_source, query, number) =>
+      page(`${query}${number}`, true),
+    );
     feed.search('');
     await wait();
     let answer!: (value: StickerPage) => void;

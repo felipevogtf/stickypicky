@@ -60,6 +60,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(error) = hotkey::register(app, &shortcut) {
         *lock(&app.state::<AppState>().shortcut_error) = Some(error);
     }
+    if let Some(panel) = window::panel(app) {
+        window::spare_memory(&panel, true);
+    }
     Ok(())
 }
 

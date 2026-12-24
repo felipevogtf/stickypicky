@@ -13,11 +13,20 @@ import {
 import { Sticker } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
 
+/** The widest a section gets. */
 export const COLUMNS = 4;
 /** Stickers rendered at a time: a folder can hold thousands. */
 export const PAGE_SIZE = 200;
 export const GRID_ID = 'sticker-grid';
 export const cellId = (index: number) => `sticker-${index}`;
+/** A sticker and a GIF may share the id. */
+export const stickerKey = ({ source, id }: Sticker) => `${source}:${id}`;
+const sectionId = (key: string) => `section-${key}`;
+
+export interface Action {
+  label: string;
+  run: () => void;
+}
 
 export interface Section {
   key: string;
@@ -25,8 +34,15 @@ export interface Section {
   heading?: string;
   /** KLIPY requires attribution next to its results. */
   klipy?: boolean;
+  columns: number;
   items: Sticker[];
   message?: string;
+  action?: Action;
+  loading?: boolean;
+  /** The typed text is not answered yet, so Enter must not use or skip this section. */
+  pending?: boolean;
+  /** "Ver más". */
+  more?: () => void;
 }
 
 @Component({
@@ -48,6 +64,8 @@ export class StickerGrid {
 
   protected readonly gridId = GRID_ID;
   protected readonly cellId = cellId;
+  protected readonly sectionId = sectionId;
+  protected readonly placeholders = Array.from({ length: 2 * COLUMNS }, (_, i) => i);
   private readonly broken = signal<ReadonlySet<string>>(new Set());
 
   private readonly limit = linkedSignal<{ key: string; active: number }, number>({
@@ -64,13 +82,24 @@ export class StickerGrid {
     return this.sections().map((section) => ({
       ...section,
       cells: section.items.slice(0, Math.max(this.limit() - index, 0)).map((sticker) => ({
-        key: `${sticker.source}:${sticker.id}`,
+        key: stickerKey(sticker),
         sticker,
         index: index++,
         src: this.api.previewSrc(sticker),
       })),
     }));
   });
+
+  /**
+   * Headings and buttons may not be inside a listbox, so it owns the option groups from outside.
+   */
+  protected readonly owned = computed(
+    () =>
+      this.view()
+        .filter((section) => section.cells.length)
+        .map((section) => sectionId(section.key))
+        .join(' ') || null,
+  );
 
   constructor() {
     afterRenderEffect(() => {

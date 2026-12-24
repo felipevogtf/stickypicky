@@ -20,7 +20,7 @@ Los tipos están en `src/app/core/models.ts` y se serializan en camelCase. Los c
 | Comando | Argumentos | Devuelve |
 |---|---|---|
 | `list_local` | `query` | `Sticker[]` |
-| `search_klipy` | `query` (vacío = tendencias), `page` desde 1 | `StickerPage` |
+| `search_klipy` | `source`: `klipy` (stickers) o `klipyGif`, `query` (vacío = tendencias), `page` desde 1, `perPage` de 8 a 50 | `StickerPage` |
 | `list_favorites` | | `Favorites` |
 | `set_favorite` | `source`, `id`, `favorite` | |
 | `use_sticker` | `source`, `id`, `mode`: `paste` o `copy` | |
@@ -49,5 +49,6 @@ Eventos de Rust al panel: `panel-shown` (enfocar el buscador y recargar) y `open
   renombra a `.bak`. Si guardar falla, el comando falla y en memoria queda lo que hay en disco.
 - **Imagen fija:** se copia como `PNG` y `CF_DIBV5`. **Animada:** como archivo (`CF_HDROP`), porque un mapa de bits no guarda cuadros.
 - **KLIPY prohíbe guardar copias, reordenar, filtrar o mezclar sus resultados.** Los favoritos guardan solo su identificador, sus grillas van aparte y el
-  archivo temporal para pegar un animado se borra solo. Reglas: https://docs.klipy.com/integration-requirements
+  archivo temporal para pegar un animado se borra solo. En Inicio cada catálogo tiene su sección y se pide con `perPage` 8, justo lo que se muestra: así no
+  se recorta lo que KLIPY entrega. Reglas: https://docs.klipy.com/integration-requirements
 - **La clave de KLIPY** vive en el Administrador de credenciales de Windows. Va en la URL de la API, así que ningún error ni log debe incluir la URL.

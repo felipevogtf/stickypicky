@@ -1,6 +1,11 @@
 //! The panel window: where it appears and how it is shown and hidden.
 
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+};
+use windows::core::Interface;
 use windows::Win32::Foundation::HWND;
 
 use super::focus::FocusTarget;
@@ -9,7 +14,7 @@ pub const PANEL: &str = "panel";
 /// Keep in step with `tauri.conf.json`.
 const SIZE: LogicalSize<f64> = LogicalSize {
     width: 420.0,
-    height: 520.0,
+    height: 640.0,
 };
 
 /// Physical pixels.
@@ -65,6 +70,29 @@ fn move_to_cursor(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> 
     window.set_position(PhysicalPosition::new(x, y))
 }
 
+/// The panel is hidden almost all day: WebView2 then gives back the memory it can spare.
+/// Only a hint, so a runtime too old for it changes nothing.
+pub fn spare_memory(window: &WebviewWindow, spare: bool) {
+    let level = if spare {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    };
+    let _ = window.with_webview(move |webview| {
+        // SAFETY: runs on the thread that owns the webview, which is alive during the call.
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+        };
+        if let Err(error) = result {
+            eprintln!("could not set the memory level: {error}");
+        }
+    });
+}
+
 /// Opens the panel near the cursor. Call from the main thread.
 pub fn show(app: &AppHandle) {
     let Some(window) = panel(app) else { return };
@@ -81,6 +109,7 @@ pub fn show(app: &AppHandle) {
 /// Shows the panel where it already is, without telling it to reload.
 pub fn reveal(app: &AppHandle) {
     let Some(window) = panel(app) else { return };
+    spare_memory(&window, false);
     if let Err(error) = window.show().and_then(|()| window.set_focus()) {
         eprintln!("could not show the panel: {error}");
     }
@@ -93,6 +122,7 @@ pub fn hide(app: &AppHandle) {
     }
     // Round trip through the event loop: off the main thread, `hide` is only queued.
     let _ = window.is_visible();
+    spare_memory(&window, true);
 }
 
 pub fn is_visible(app: &AppHandle) -> bool {

@@ -8,7 +8,9 @@ use super::AppError;
 #[serde(rename_all = "camelCase")]
 pub enum StickerSource {
     Local,
+    /// A KLIPY sticker.
     Klipy,
+    KlipyGif,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -41,6 +43,7 @@ pub struct StickerPage {
 pub struct Favorites {
     pub local: Vec<Sticker>,
     pub klipy: Vec<Sticker>,
+    pub klipy_gifs: Vec<Sticker>,
     /// Set when KLIPY favorites could not be loaded; local ones are still returned.
     pub klipy_error: Option<AppError>,
 }
@@ -85,7 +88,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_value(Favorites::default())?,
-            json!({ "local": [], "klipy": [], "klipyError": null })
+            json!({ "local": [], "klipy": [], "klipyGifs": [], "klipyError": null })
         );
         Ok(())
     }
@@ -95,6 +98,10 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<StickerSource>(json!("local"))?,
             StickerSource::Local
+        );
+        assert_eq!(
+            serde_json::from_value::<StickerSource>(json!("klipyGif"))?,
+            StickerSource::KlipyGif
         );
         assert_eq!(
             serde_json::from_value::<UseMode>(json!("paste"))?,

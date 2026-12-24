@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Settings, Sticker } from '../../core/models';
+import { KlipySource, Settings, Sticker, StickerSource } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
 import { SettingsStore } from '../../core/settings-store';
 import { Picker } from './picker';
 
-const sticker = (id: string): Sticker => ({
-  source: 'local',
+const sticker = (id: string, source: StickerSource = 'local'): Sticker => ({
+  source,
   id,
   title: id,
   preview: id,
@@ -20,6 +20,19 @@ const settings: Settings = {
   hasKlipyKey: true,
 };
 
+const results = (source: KlipySource, ...ids: string[]) => ({
+  items: ids.map((id) => sticker(id, source)),
+  hasNext: false,
+});
+const ids = (prefix: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `${prefix}${i}`);
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
 describe('Picker', () => {
   const api = {
     listLocal: vi.fn(),
@@ -28,11 +41,14 @@ describe('Picker', () => {
     hidePanel: vi.fn(),
     chooseFolder: vi.fn(),
     listFavorites: vi.fn(),
+    setFavorite: vi.fn(),
+    getSettings: vi.fn(),
     onPanelShown: vi.fn(),
     previewSrc: (item: Sticker) => item.preview,
   };
   let fixture: ComponentFixture<Picker>;
   let input: HTMLInputElement;
+  let showPanel: () => void;
 
   const settle = async () => {
     await vi.advanceTimersByTimeAsync(500);
@@ -47,14 +63,37 @@ describe('Picker', () => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
   };
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    fixture.nativeElement.querySelector(selector) as T | null;
+  const openTab = async (id: string) => {
+    find(`#tab-${id}`)!.click();
+    await settle();
+  };
+  const options = () =>
+    Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="option"]')).map(
+      (option) => option.getAttribute('aria-label'),
+    );
+  const activeId = () => input.getAttribute('aria-activedescendant');
+  const announced = () => find('[aria-live]')!.textContent!.trim();
+  /** KLIPY answers with these ids for each source. */
+  const klipy = (stickers: string[], gifs: string[] = []) =>
+    api.searchKlipy.mockImplementation(async (source: KlipySource) =>
+      results(source, ...(source === 'klipy' ? stickers : gifs)),
+    );
 
   beforeEach(async () => {
     vi.useFakeTimers();
     vi.resetAllMocks();
     api.listLocal.mockResolvedValue([sticker('a'), sticker('b')]);
+    klipy([]);
+    api.getSettings.mockResolvedValue(settings);
+    api.setFavorite.mockResolvedValue(undefined);
     api.useSticker.mockResolvedValue(undefined);
     api.hidePanel.mockResolvedValue(undefined);
-    api.onPanelShown.mockResolvedValue(() => undefined);
+    api.onPanelShown.mockImplementation(async (handler: () => void) => {
+      showPanel = handler;
+      return () => undefined;
+    });
     TestBed.configureTestingModule({ providers: [{ provide: StickerApi, useValue: api }] });
     TestBed.inject(SettingsStore).apply(settings);
     fixture = TestBed.createComponent(Picker);
@@ -107,24 +146,221 @@ describe('Picker', () => {
     );
   });
 
-  it('does not call KLIPY until Explorar is opened', async () => {
-    expect(api.searchKlipy).not.toHaveBeenCalled();
-    api.searchKlipy.mockResolvedValue({ items: [], hasNext: false });
-    press('Tab', { ctrlKey: true });
+  it('opens on home with one KLIPY call per source, and none when shown again', async () => {
+    const calls = [
+      ['klipy', '', 1, 8],
+      ['klipyGif', '', 1, 8],
+    ];
+    expect(find('#tab-home')!.getAttribute('aria-selected')).toBe('true');
+    expect(api.searchKlipy.mock.calls).toEqual(calls);
+    showPanel();
     await settle();
-    expect(api.searchKlipy).toHaveBeenCalledWith('', 1);
+    await openTab('mine');
+    await openTab('home');
+    expect(api.searchKlipy.mock.calls).toEqual(calls);
+  });
+
+  it('starts clean on home every time it is opened', async () => {
+    await openTab('gifs');
+    type('cat');
+    await settle();
+    showPanel();
+    await settle();
+    expect(find('#tab-home')!.getAttribute('aria-selected')).toBe('true');
+    expect(input.value).toBe('');
+  });
+
+  it('keeps the query and switches tab on "Ver más"', async () => {
+    document.body.append(fixture.nativeElement);
+    klipy(['s'], ['g']);
+    type('cat');
+    await settle();
+    const more = find<HTMLButtonElement>('[aria-label="Ver más de Stickers"]')!;
+    expect(more.closest('[role="listbox"], [role="group"]')).toBeNull();
+    expect(more.tabIndex).toBe(0);
+    more.focus();
+    more.click();
+    await settle();
+    expect(find('#tab-stickers')!.getAttribute('aria-selected')).toBe('true');
+    expect(input.value).toBe('cat');
+    expect(document.activeElement).toBe(input);
+    expect(api.searchKlipy).toHaveBeenLastCalledWith('klipy', 'cat', 1, 24);
+    expect(api.useSticker).not.toHaveBeenCalled();
+    fixture.nativeElement.remove();
+  });
+
+  it('lets the listbox own the options of every section', async () => {
+    klipy(['s'], ['g']);
+    type('cat');
+    await settle();
+    const owned = find('[role="listbox"]')!.getAttribute('aria-owns')!.split(' ');
+    const inOwned = owned.flatMap((id) =>
+      Array.from(fixture.nativeElement.querySelectorAll(`#${id} [role="option"]`)),
+    );
+    expect(owned.length).toBe(3);
+    expect(inOwned.length).toBe(options().length);
+  });
+
+  it('moves with the arrows across sections', async () => {
+    klipy(ids('s', 8), ids('g', 8));
+    type('cat');
+    await settle();
+    for (const [key, expected] of [
+      ['ArrowDown', 0],
+      ['ArrowDown', 2],
+      ['ArrowDown', 6],
+      ['ArrowDown', 10],
+      ['ArrowUp', 6],
+    ] as const) {
+      press(key);
+      await settle();
+      expect(activeId()).toBe(`sticker-${expected}`);
+    }
+    press('Enter');
+    expect(api.useSticker).toHaveBeenLastCalledWith('klipy', 's4', 'paste');
+  });
+
+  it('moves between sections with different column counts', async () => {
+    api.listFavorites.mockResolvedValue({
+      local: ['a', 'b', 'c', 'd'].map((id) => sticker(id)),
+      klipy: [],
+      klipyGifs: results('klipyGif', ...ids('g', 5)).items,
+      klipyError: null,
+    });
+    await openTab('favorites');
+    for (const key of ['ArrowDown', 'End', 'Home', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
+      press(key);
+      await settle();
+    }
+    expect(activeId()).toBe('sticker-3');
+    press('ArrowDown');
+    await settle();
+    expect(activeId()).toBe('sticker-6');
+    press('ArrowDown');
+    await settle();
+    expect(activeId()).toBe('sticker-8');
+  });
+
+  it('keeps the other sections when one fails, and retries only that one', async () => {
+    document.body.append(fixture.nativeElement);
+    api.searchKlipy.mockImplementation(async (source: KlipySource) => {
+      if (source === 'klipy') throw { code: 'offline', message: '' };
+      return results(source, 'g');
+    });
+    type('cat');
+    await settle();
+    expect(options()).toEqual(['a', 'b', 'g']);
+    expect(announced()).toBe('3 resultados. Stickers: No hay conexión.');
+    klipy(['s'], ['g']);
+    const calls = api.searchKlipy.mock.calls.length;
+    const retry = find<HTMLButtonElement>('.message button')!;
+    retry.focus();
+    retry.click();
+    await settle();
+    expect(document.activeElement).toBe(input);
+    expect(options()).toEqual(['a', 'b', 's', 'g']);
+    expect(api.searchKlipy.mock.calls.length).toBe(calls + 1);
+    fixture.nativeElement.remove();
+  });
+
+  it('asks for a missing key once, without a GIF section', async () => {
+    TestBed.inject(SettingsStore).apply({ ...settings, hasKlipyKey: false });
+    await settle();
+    const buttons = fixture.nativeElement.querySelectorAll('.message button');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].textContent.trim()).toBe('Ir a ajustes');
+    expect(fixture.nativeElement.textContent).not.toContain('Ver más de GIF');
+    expect(
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('h2')).map(
+        (heading) => heading.textContent,
+      ),
+    ).toEqual(['Míos', 'Stickers']);
+  });
+
+  it('never takes a stale result on Enter', async () => {
+    api.listLocal.mockResolvedValue([]);
+    const answer = deferred<unknown>();
+    api.searchKlipy.mockImplementation((source: KlipySource) =>
+      source === 'klipy' ? answer.promise : Promise.resolve(results(source, 'g')),
+    );
+    type('cat');
+    await settle();
+    // Mine is empty and Stickers has not answered: GIF must not be used yet.
+    press('Enter');
+    expect(api.useSticker).not.toHaveBeenCalled();
+    expect(announced()).toBe('');
+    answer.resolve(results('klipy', 's'));
+    await settle();
+    press('Enter');
+    expect(api.useSticker).toHaveBeenLastCalledWith('klipy', 's', 'paste');
+  });
+
+  it('keeps the highlight on its sticker when a section above arrives late', async () => {
+    api.listLocal.mockResolvedValue([]);
+    type('none');
+    await settle();
+    const mine = deferred<Sticker[]>();
+    api.listLocal.mockReturnValue(mine.promise);
+    klipy(['s']);
+    type('cat');
+    await settle();
+    press('ArrowDown');
+    await settle();
+    expect(activeId()).toBe('sticker-0');
+    mine.resolve([sticker('a'), sticker('b')]);
+    await settle();
+    expect(activeId()).toBe('sticker-2');
+    press('Enter');
+    expect(api.useSticker).toHaveBeenLastCalledWith('klipy', 's', 'paste');
+  });
+
+  it('tells apart a sticker and a GIF that share the id', async () => {
+    api.listLocal.mockResolvedValue([]);
+    klipy(['1'], ['1']);
+    type('cat');
+    await settle();
+    press('ArrowDown');
+    press('d', { ctrlKey: true });
+    await settle();
+    expect(api.setFavorite).toHaveBeenLastCalledWith('klipy', '1', true);
+    expect(options()).toEqual(['1, favorito', '1']);
+
+    const favorite = (source: KlipySource) => ({ ...sticker('1', source), favorite: true });
+    api.listFavorites.mockResolvedValue({
+      local: [],
+      klipy: [favorite('klipy')],
+      klipyGifs: [favorite('klipyGif')],
+      klipyError: null,
+    });
+    type('');
+    await openTab('favorites');
+    press('ArrowDown');
+    press('ArrowDown');
+    press('d', { ctrlKey: true });
+    await settle();
+    expect(api.setFavorite).toHaveBeenLastCalledWith('klipyGif', '1', false);
+    expect(options()).toEqual(['1, favorito']);
+    expect(find('h2')!.textContent).toBe('Stickers');
+    // The highlight moves to the neighbour of the removed one.
+    expect(activeId()).toBe('sticker-0');
   });
 
   it('returns focus to the search box when a status button disappears', async () => {
     document.body.append(fixture.nativeElement);
     api.chooseFolder.mockResolvedValue(settings);
-    TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
-    await settle();
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.status button');
-    button.focus();
-    button.click();
-    await settle();
-    expect(document.activeElement).toBe(input);
+    for (const [tab, selector] of [
+      ['home', '.message button'],
+      ['mine', '.status button'],
+    ]) {
+      await openTab(tab);
+      TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
+      await settle();
+      const button = find<HTMLButtonElement>(selector)!;
+      button.focus();
+      button.click();
+      await settle();
+      expect(document.activeElement).toBe(input);
+    }
     fixture.nativeElement.remove();
   });
 
@@ -151,6 +387,7 @@ describe('Picker', () => {
 
   it('renders a huge folder by pages', async () => {
     api.listLocal.mockResolvedValue(Array.from({ length: 500 }, (_, i) => sticker(`s${i}`)));
+    await openTab('mine');
     type('s');
     await settle();
     const rendered = () => fixture.nativeElement.querySelectorAll('[role="option"]').length;
@@ -166,6 +403,7 @@ describe('Picker', () => {
     api.listFavorites.mockResolvedValue({
       local: [{ ...sticker('gatos/a'), title: 'Canción feliz' }, sticker('b')],
       klipy: [],
+      klipyGifs: [],
       klipyError: null,
     });
     press('Tab', { ctrlKey: true, shiftKey: true });

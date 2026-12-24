@@ -1,5 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { AppError, Sticker, StickerPage } from '../../core/models';
+import { inject, signal } from '@angular/core';
+import { AppError, KlipySource, Sticker, StickerPage } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
 
 export const KLIPY_DEBOUNCE_MS = 400;
@@ -16,9 +16,9 @@ type Cached = StickerPage & { pages: number; at: number };
 
 /**
  * KLIPY results, in the order KLIPY gives them. The session cache holds data only and saves calls:
- * the test key allows 100 per hour.
+ * the test key allows 100 per hour. One per view, each with its own cache; create it in an
+ * injection context.
  */
-@Injectable()
 export class KlipyFeed {
   private readonly api = inject(StickerApi);
   private readonly cache = new Map<string, Cached>();
@@ -33,6 +33,11 @@ export class KlipyFeed {
   readonly loading = signal(false);
   readonly error = signal<AppError | null>(null);
   readonly shownQuery = signal<string | null>(null);
+
+  constructor(
+    readonly source: KlipySource,
+    private readonly perPage: number,
+  ) {}
 
   search(raw: string): void {
     const query = klipyQuery(raw);
@@ -105,7 +110,7 @@ export class KlipyFeed {
     this.inFlight.add(request);
     const epoch = this.epoch;
     try {
-      const result = await this.api.searchKlipy(query, page);
+      const result = await this.api.searchKlipy(this.source, query, page, this.perPage);
       if (epoch !== this.epoch) return;
       const previous = this.cache.get(query);
       if (page > 1 && previous?.pages !== page - 1) {

@@ -1,18 +1,48 @@
-<div [id]="gridId" role="listbox" aria-label="Stickers">
-  @for (section of view(); track section.key) {
-    <div role="group" [attr.aria-label]="section.heading ?? null">
-      @if (section.heading) {
-        <div class="heading" aria-hidden="true">
-          <span>{{ section.heading }}</span>
-          @if (section.klipy) {
-            <span class="attribution">Con tecnología de KLIPY</span>
-          }
-        </div>
-      }
-      @if (section.message) {
-        <p class="message">{{ section.message }}</p>
-      }
-      <div class="cells" role="presentation">
+<div [id]="gridId" role="listbox" aria-label="Stickers" [attr.aria-owns]="owned()"></div>
+@for (section of view(); track section.key) {
+  <div class="section">
+    @if (section.heading) {
+      <div class="heading">
+        <h2>{{ section.heading }}</h2>
+        @if (section.klipy) {
+          <span class="attribution">Con tecnología de KLIPY</span>
+        }
+        @if (section.more) {
+          <button
+            type="button"
+            class="more"
+            [attr.aria-label]="'Ver más de ' + section.heading"
+            (click)="section.more()"
+          >
+            Ver más
+          </button>
+        }
+      </div>
+    }
+    @if (section.message) {
+      <div class="message">
+        <p>{{ section.message }}</p>
+        @if (section.action; as action) {
+          <button type="button" class="secondary" (click)="action.run()">{{ action.label }}</button>
+        }
+      </div>
+    }
+    @if (section.loading) {
+      <div class="skeleton" aria-hidden="true" [style.--columns]="section.columns">
+        @for (item of placeholders; track item) {
+          <span></span>
+        }
+      </div>
+    }
+    @if (section.cells.length) {
+      <div
+        class="cells"
+        [class.gifs]="section.key === 'klipyGif'"
+        role="group"
+        [id]="sectionId(section.key)"
+        [attr.aria-label]="section.heading ?? null"
+        [style.--columns]="section.columns"
+      >
         @for (cell of section.cells; track cell.key) {
           <div
             class="cell"
@@ -64,6 +94,6 @@
           </div>
         }
       </div>
-    </div>
-  }
-</div>
+    }
+  </div>
+}

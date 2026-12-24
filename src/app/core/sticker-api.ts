@@ -4,7 +4,15 @@ import { listen } from '@tauri-apps/api/event';
 import { toAppError } from './app-error';
 import { Backend } from './backend';
 import { devBackend } from './dev-backend';
-import { Favorites, Settings, Sticker, StickerPage, StickerSource, UseMode } from './models';
+import {
+  Favorites,
+  KlipySource,
+  Settings,
+  Sticker,
+  StickerPage,
+  StickerSource,
+  UseMode,
+} from './models';
 
 const tauriBackend: Backend = {
   invoke: (command, args) => invoke(command, args),
@@ -20,8 +28,8 @@ export class StickerApi {
   listLocal(query: string) {
     return this.call<Sticker[]>('list_local', { query });
   }
-  searchKlipy(query: string, page: number) {
-    return this.call<StickerPage>('search_klipy', { query, page });
+  searchKlipy(source: KlipySource, query: string, page: number, perPage: number) {
+    return this.call<StickerPage>('search_klipy', { source, query, page, perPage });
   }
   listFavorites() {
     return this.call<Favorites>('list_favorites');
