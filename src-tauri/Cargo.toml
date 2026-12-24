@@ -1,0 +1,33 @@
+[package]
+name = "pegatina"
+version = "0.1.0"
+edition = "2021"
+description = "Sticker picker for Windows with a global shortcut"
+
+[lib]
+name = "pegatina_lib"
+crate-type = ["rlib"]
+
+[lints.clippy]
+unwrap_used = "deny"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png", "webp", "gif", "jpeg"] }
+keyring = "4.2.0"
+reqwest = { version = "0.13.5", features = ["json"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+thiserror = "2"
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_System_Threading"] }
