@@ -21,8 +21,9 @@ export interface Favorites {
   local: Sticker[];
   klipy: Sticker[];
   klipyGifs: Sticker[];
-  /** Set when KLIPY favorites could not be loaded; local ones are still returned. */
+  /** Set when those favorites could not be loaded; the others are still returned. */
   klipyError: AppError | null;
+  klipyGifsError: AppError | null;
 }
 
 export interface Settings {

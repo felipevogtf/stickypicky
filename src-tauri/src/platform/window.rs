@@ -7,6 +7,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 };
 use windows::core::Interface;
 use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 
 use super::focus::FocusTarget;
 
@@ -24,6 +25,14 @@ struct Area {
     y: i32,
     width: i32,
     height: i32,
+}
+
+/// The panel shrinks on a screen too low for it: its last row and its footer must stay reachable.
+fn fit(area: Area, scale: f64) -> LogicalSize<f64> {
+    LogicalSize {
+        height: SIZE.height.min(f64::from(area.height) / scale),
+        ..SIZE
+    }
 }
 
 /// Top-left corner for a window that opens at the cursor without leaving the work area.
@@ -60,7 +69,7 @@ fn move_to_cursor(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> 
     };
     // Go to the target monitor first, so that the size is computed with its DPI.
     window.set_position(PhysicalPosition::new(area.x, area.y))?;
-    window.set_size(SIZE)?;
+    window.set_size(fit(area, monitor.scale_factor()))?;
     let size = window.outer_size()?;
     let (x, y) = clamp_to(
         area,
@@ -70,27 +79,38 @@ fn move_to_cursor(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> 
     window.set_position(PhysicalPosition::new(x, y))
 }
 
-/// The panel is hidden almost all day: WebView2 then gives back the memory it can spare.
-/// Only a hint, so a runtime too old for it changes nothing.
-pub fn spare_memory(window: &WebviewWindow, spare: bool) {
-    let level = if spare {
-        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
-    } else {
-        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
-    };
-    let _ = window.with_webview(move |webview| {
-        // SAFETY: runs on the thread that owns the webview, which is alive during the call.
+/// The panel is hidden almost all day, and hiding the window alone does not tell WebView2:
+/// this stops its rendering and lets it give memory back, or undoes both.
+///
+/// It looks at the window when it runs, so calls that cross each other end in the right state.
+pub fn sync_webview(window: &WebviewWindow) {
+    let Ok(handle) = window.hwnd() else { return };
+    let handle = handle.0 as isize;
+    let result = window.with_webview(move |webview| {
+        // SAFETY: runs on the thread that owns the window and the webview.
         let result = unsafe {
-            webview
-                .controller()
+            let visible = IsWindowVisible(HWND(handle as *mut _)).as_bool();
+            let controller = webview.controller();
+            // Only a hint, so a runtime too old for it changes nothing.
+            if let Ok(core) = controller
                 .CoreWebView2()
                 .and_then(|core| core.cast::<ICoreWebView2_19>())
-                .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+            {
+                let _ = core.SetMemoryUsageTargetLevel(if visible {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                });
+            }
+            controller.SetIsVisible(visible)
         };
         if let Err(error) = result {
-            eprintln!("could not set the memory level: {error}");
+            eprintln!("could not pause or resume the panel: {error}");
         }
     });
+    if let Err(error) = result {
+        eprintln!("could not reach the panel: {error}");
+    }
 }
 
 /// Opens the panel near the cursor. Call from the main thread.
@@ -109,8 +129,11 @@ pub fn show(app: &AppHandle) {
 /// Shows the panel where it already is, without telling it to reload.
 pub fn reveal(app: &AppHandle) {
     let Some(window) = panel(app) else { return };
-    spare_memory(&window, false);
-    if let Err(error) = window.show().and_then(|()| window.set_focus()) {
+    let shown = window.show().and_then(|()| {
+        sync_webview(&window);
+        window.set_focus()
+    });
+    if let Err(error) = shown {
         eprintln!("could not show the panel: {error}");
     }
 }
@@ -122,7 +145,7 @@ pub fn hide(app: &AppHandle) {
     }
     // Round trip through the event loop: off the main thread, `hide` is only queued.
     let _ = window.is_visible();
-    spare_memory(&window, true);
+    sync_webview(&window);
 }
 
 pub fn is_visible(app: &AppHandle) -> bool {
@@ -147,6 +170,13 @@ mod tests {
         width: 1920,
         height: 1040,
     };
+
+    #[test]
+    fn shrinks_only_when_the_screen_is_too_low() {
+        assert_eq!(fit(SECOND_MONITOR, 1.0), SIZE);
+        // 1080p with a taskbar, at 175 %.
+        assert!((fit(SECOND_MONITOR, 1.75).height - 1040.0 / 1.75).abs() < 0.01);
+    }
 
     #[test]
     fn opens_at_the_cursor_when_it_fits() {

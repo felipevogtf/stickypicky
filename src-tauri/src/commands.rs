@@ -243,11 +243,9 @@ pub async fn search_klipy(
 }
 
 /// The favorites of one KLIPY catalog, or why they are missing.
-async fn klipy_favorites(
-    library: &Library,
-    favorites: &FavoriteList,
-    catalog: Catalog,
-) -> (Vec<Sticker>, Option<AppError>) {
+async fn klipy_favorites(app: AppHandle, catalog: Catalog) -> (Vec<Sticker>, Option<AppError>) {
+    let library = app.state::<Library>();
+    let favorites = library.favorites();
     let slugs = favorites.ids(catalog.source());
     if slugs.is_empty() {
         return (Vec::new(), None);
@@ -281,16 +279,19 @@ pub async fn list_favorites(app: AppHandle) -> Result<Favorites, AppError> {
             .collect())
     })
     .await?;
-    let library = app.state::<Library>();
-    let favorites = library.favorites();
-    favorites.mark(&mut local);
-    let (klipy, error) = klipy_favorites(&library, &favorites, Catalog::Stickers).await;
-    let (klipy_gifs, gifs_error) = klipy_favorites(&library, &favorites, Catalog::Gifs).await;
+    app.state::<Library>().favorites().mark(&mut local);
+    // Both at once: a slow network is waited for only once.
+    let gifs = tauri::async_runtime::spawn(klipy_favorites(app.clone(), Catalog::Gifs));
+    let (klipy, klipy_error) = klipy_favorites(app, Catalog::Stickers).await;
+    let (klipy_gifs, klipy_gifs_error) = gifs
+        .await
+        .map_err(|error| unexpected("Algo salió mal.", error))?;
     Ok(Favorites {
         local,
         klipy,
         klipy_gifs,
-        klipy_error: error.or(gifs_error),
+        klipy_error,
+        klipy_gifs_error,
     })
 }
 

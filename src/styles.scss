@@ -20,6 +20,13 @@
   --danger: light-dark(#a3201a, #ffb4ab);
 }
 
+/* A WebView2 too old to know the Windows accent gets a fixed blue. */
+@supports not (color: oklch(from AccentColor l c h)) {
+  :root {
+    --accent: light-dark(#004a94, #a3cdff);
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -141,7 +148,7 @@ kbd {
 }
 
 .compact .skeleton span {
-  aspect-ratio: 10 / 7;
+  aspect-ratio: 8 / 5;
 }
 
 @keyframes pulse {

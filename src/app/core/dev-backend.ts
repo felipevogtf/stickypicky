@@ -63,6 +63,7 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
       klipy: state === 'offline' ? [] : of('klipy'),
       klipyGifs: state === 'offline' ? [] : of('klipyGif'),
       klipyError: state === 'offline' ? { code: 'offline', message: 'offline' } : null,
+      klipyGifsError: state === 'offline' ? { code: 'offline', message: 'offline' } : null,
     };
   },
   set_favorite: ({ source, id, favorite }) => {

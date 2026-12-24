@@ -61,7 +61,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         *lock(&app.state::<AppState>().shortcut_error) = Some(error);
     }
     if let Some(panel) = window::panel(app) {
-        window::spare_memory(&panel, true);
+        window::sync_webview(&panel);
     }
     Ok(())
 }

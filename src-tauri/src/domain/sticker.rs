@@ -44,8 +44,9 @@ pub struct Favorites {
     pub local: Vec<Sticker>,
     pub klipy: Vec<Sticker>,
     pub klipy_gifs: Vec<Sticker>,
-    /// Set when KLIPY favorites could not be loaded; local ones are still returned.
+    /// Set when those favorites could not be loaded; the others are still returned.
     pub klipy_error: Option<AppError>,
+    pub klipy_gifs_error: Option<AppError>,
 }
 
 /// A sticker ready for the clipboard. A bitmap cannot hold frames, so animated ones travel as files.
@@ -88,7 +89,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_value(Favorites::default())?,
-            json!({ "local": [], "klipy": [], "klipyGifs": [], "klipyError": null })
+            json!({ "local": [], "klipy": [], "klipyGifs": [], "klipyError": null, "klipyGifsError": null })
         );
         Ok(())
     }

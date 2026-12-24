@@ -250,9 +250,10 @@ export class Picker {
     afterNextRender(() => this.focusSearch());
     // Every opening starts clean on home; what was already loaded is reused.
     const unlisten = this.api.onPanelShown(() => {
+      // Rust dropped whatever was still being prepared: its answer says nothing about this opening.
+      this.useRequest++;
       this.selectTab('home');
       this.query.set('');
-      this.results().nativeElement.scrollTop = 0;
       this.stopPreparing();
       this.grid()?.retryImages();
       void this.store.load();
@@ -275,6 +276,7 @@ export class Picker {
 
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
+    this.results().nativeElement.scrollTop = 0;
     this.selected.set(null);
     this.notice.set('');
   }
@@ -351,6 +353,8 @@ export class Picker {
 
   protected onScroll(event: Event): void {
     const area = event.target as HTMLElement;
+    // Going back to the top on a new tab is not asking for more.
+    if (area.scrollTop === 0) return;
     const nearEnd = area.scrollHeight - area.scrollTop - area.clientHeight < 200;
     if (!nearEnd) return;
     this.grid()?.showMore();
@@ -422,7 +426,6 @@ export class Picker {
   private openFromHome(tab: Tab): void {
     this.selectTab(tab);
     this.focusSearch();
-    this.results().nativeElement.scrollTop = 0;
   }
 
   /** Reloads the sources behind the visible tab, and only those: KLIPY calls are limited. */
@@ -452,7 +455,7 @@ export class Picker {
       result = await this.api.listFavorites();
     } catch (error) {
       this.report(error);
-      result = { local: [], klipy: [], klipyGifs: [], klipyError: null };
+      result = { local: [], klipy: [], klipyGifs: [], klipyError: null, klipyGifsError: null };
     }
     if (request === this.favoritesRequest) this.favorites.set(result);
   }
@@ -467,18 +470,27 @@ export class Picker {
     if (local.length) {
       sections.push({ key: 'local', heading: 'Míos', columns: COLUMNS, items: local });
     }
-    const klipy: Section[] = [
-      { key: 'klipy', heading: 'Stickers', klipy: true, columns: COLUMNS, items: all.klipy },
-      { key: 'klipyGif', heading: 'GIF', klipy: true, columns: GIF_COLUMNS, items: all.klipyGifs },
-    ].filter((section) => section.items.length);
-    if (all.klipyError) {
-      // One error covers both catalogs, so it is shown once.
-      if (!klipy.length) {
-        klipy.push({ key: 'klipy', heading: 'KLIPY', klipy: true, columns: COLUMNS, items: [] });
-      }
-      klipy[0].message = errorText(all.klipyError);
+    if (all.klipy.length || all.klipyError) {
+      sections.push({
+        key: 'klipy',
+        heading: 'Stickers',
+        klipy: true,
+        columns: COLUMNS,
+        items: all.klipy,
+        message: all.klipyError ? errorText(all.klipyError) : undefined,
+      });
     }
-    return [...sections, ...klipy];
+    if (all.klipyGifs.length || all.klipyGifsError) {
+      sections.push({
+        key: 'klipyGif',
+        heading: 'GIF',
+        klipy: true,
+        columns: GIF_COLUMNS,
+        items: all.klipyGifs,
+        message: all.klipyGifsError ? errorText(all.klipyGifsError) : undefined,
+      });
+    }
+    return sections;
   }
 
   private homeSections(): Section[] {

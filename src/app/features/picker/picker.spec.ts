@@ -170,6 +170,51 @@ describe('Picker', () => {
     expect(input.value).toBe('');
   });
 
+  it('does not ask KLIPY for more just because the tab changed', async () => {
+    api.searchKlipy.mockImplementation(async (source: KlipySource) => ({
+      ...results(source, 'x'),
+      hasNext: true,
+    }));
+    await openTab('gifs');
+    await openTab('stickers');
+    const area = find('#results')!;
+    area.scrollTop = 300;
+    const calls = api.searchKlipy.mock.calls.length;
+    await openTab('gifs');
+    expect(area.scrollTop).toBe(0);
+    area.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(api.searchKlipy.mock.calls.length).toBe(calls);
+    area.scrollTop = 10;
+    area.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(api.searchKlipy.mock.calls.length).toBe(calls + 1);
+  });
+
+  it('says nothing in a new opening about a copy asked for in the previous one', async () => {
+    const slow = deferred<void>();
+    api.useSticker.mockReturnValue(slow.promise);
+    press('Enter', { ctrlKey: true });
+    showPanel();
+    slow.resolve();
+    await settle();
+    expect(find('.notice')).toBeNull();
+  });
+
+  it('shows the error under the favorites that failed', async () => {
+    api.listFavorites.mockResolvedValue({
+      local: [],
+      klipy: [],
+      klipyGifs: [sticker('g', 'klipyGif')],
+      klipyError: { code: 'offline', message: '' },
+      klipyGifsError: null,
+    });
+    await openTab('favorites');
+    const failed = find('.message')!.closest('.section')!;
+    expect(failed.querySelector('h2')!.textContent).toBe('Stickers');
+    expect(options()).toEqual(['g']);
+  });
+
   it('keeps the query and switches tab on "Ver más"', async () => {
     document.body.append(fixture.nativeElement);
     klipy(['s'], ['g']);
@@ -226,6 +271,7 @@ describe('Picker', () => {
       klipy: [],
       klipyGifs: results('klipyGif', ...ids('g', 5)).items,
       klipyError: null,
+      klipyGifsError: null,
     });
     await openTab('favorites');
     for (const key of ['ArrowDown', 'End', 'Home', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
@@ -331,6 +377,7 @@ describe('Picker', () => {
       klipy: [favorite('klipy')],
       klipyGifs: [favorite('klipyGif')],
       klipyError: null,
+      klipyGifsError: null,
     });
     type('');
     await openTab('favorites');
@@ -405,6 +452,7 @@ describe('Picker', () => {
       klipy: [],
       klipyGifs: [],
       klipyError: null,
+      klipyGifsError: null,
     });
     press('Tab', { ctrlKey: true, shiftKey: true });
     type('gatos CANCION');
