@@ -1,0 +1,44 @@
+# Arquitectura
+
+Tauri 2. Rust hace todo lo del sistema; Angular dibuja el panel. El panel nunca toca el disco, la red de KLIPY ni el portapapeles: pide las cosas por los
+comandos de `src-tauri/src/commands.rs`.
+
+| Carpeta | Responsabilidad | No puede usar |
+|---|---|---|
+| `src-tauri/src/domain` | Tipos, errores y reglas de pegado | Tauri, Windows, red, disco |
+| `src-tauri/src/providers` | De dónde salen los stickers: carpeta local y KLIPY | Tauri, ventana, portapapeles |
+| `src-tauri/src/storage` | Ajustes, favoritos y clave | Tauri |
+| `src-tauri/src/platform` | Atajo, ventana, foco, portapapeles, pegado y bandeja | `providers`, `storage` |
+| `src-tauri/src/commands.rs` | Une todo; es lo único visible para el panel | |
+| `src/app/core` | Cliente de los comandos y tipos | `features` |
+| `src/app/features/*` | Pantallas | Otra `feature`, `@tauri-apps/api` directo |
+
+## Contrato
+
+Los tipos están en `src/app/core/models.ts` y se serializan en camelCase. Los comandos fallan con `AppError { code, message }`.
+
+| Comando | Argumentos | Devuelve |
+|---|---|---|
+| `list_local` | `query` | `Sticker[]` |
+| `search_klipy` | `query` (vacío = tendencias), `page` desde 1 | `StickerPage` |
+| `list_favorites` | | `Favorites` |
+| `set_favorite` | `source`, `id`, `favorite` | |
+| `use_sticker` | `source`, `id`, `mode`: `paste` o `copy` | |
+| `get_settings` | | `Settings` |
+| `set_shortcut` | `shortcut` | `Settings` |
+| `choose_folder` | | `Settings` (sin cambios si se cancela) |
+| `set_autostart` | `enabled` | `Settings` |
+| `set_klipy_key` | `key` (vacía = borrarla) | `Settings` |
+| `hide_panel` | | |
+
+Eventos de Rust al panel: `panel-shown` (enfocar el buscador y recargar) y `open-settings`.
+
+## Decisiones
+
+- **`use_sticker` recibe un identificador, no una URL ni una ruta.** Así el panel no puede hacer que Rust descargue o abra cualquier cosa.
+- **Orden al pegar:** copiar, ocultar el panel, devolver el foco, comprobarlo y recién entonces enviar `Ctrl + V`. Si el foco no volvió, el panel reaparece
+  con el error `copiedOnly`. Nunca se envía `Enter`.
+- **Imagen fija:** se copia como `PNG` y `CF_DIBV5`. **Animada:** como archivo (`CF_HDROP`), porque un mapa de bits no guarda cuadros.
+- **KLIPY prohíbe guardar copias, reordenar, filtrar o mezclar sus resultados.** Los favoritos guardan solo su identificador, sus grillas van aparte y el
+  archivo temporal para pegar un animado se borra solo. Reglas: https://docs.klipy.com/integration-requirements
+- **La clave de KLIPY** vive en el Administrador de credenciales de Windows. Va en la URL de la API, así que ningún error ni log debe incluir la URL.

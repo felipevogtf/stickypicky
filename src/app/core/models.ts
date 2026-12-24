@@ -1,0 +1,50 @@
+export type StickerSource = 'local' | 'klipy';
+export type UseMode = 'paste' | 'copy';
+
+export interface Sticker {
+  source: StickerSource;
+  id: string;
+  title: string;
+  /** Absolute path for local stickers, https URL for KLIPY ones. */
+  preview: string;
+  animated: boolean;
+  favorite: boolean;
+}
+
+export interface StickerPage {
+  items: Sticker[];
+  hasNext: boolean;
+}
+
+export interface Favorites {
+  local: Sticker[];
+  klipy: Sticker[];
+  /** Set when KLIPY favorites could not be loaded; local ones are still returned. */
+  klipyError: AppError | null;
+}
+
+export interface Settings {
+  shortcut: string;
+  /** Set when the saved shortcut could not be registered. */
+  shortcutError: AppError | null;
+  folder: string | null;
+  autostart: boolean;
+  hasKlipyKey: boolean;
+}
+
+export type AppErrorCode =
+  | 'noKey'
+  | 'invalidKey'
+  | 'rateLimited'
+  | 'offline'
+  | 'notFound'
+  | 'folderMissing'
+  | 'copiedOnly'
+  | 'shortcutTaken'
+  | 'invalidShortcut'
+  | 'unexpected';
+
+export interface AppError {
+  code: AppErrorCode;
+  message: string;
+}
