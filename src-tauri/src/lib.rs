@@ -1,1 +1,97 @@
+mod commands;
+pub mod domain;
 pub mod platform;
+
+use std::sync::atomic::Ordering;
+use std::time::Instant;
+
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+
+use commands::AppState;
+use platform::focus::FocusTarget;
+use platform::tray::{self, TrayAction};
+use platform::{hotkey, window};
+
+fn on_hotkey(app: &AppHandle) {
+    let start = Instant::now();
+    if app.state::<AppState>().dialog_open.load(Ordering::SeqCst) {
+        return;
+    }
+    window::toggle(app);
+    let tracing = std::env::var("PEGATINA_TRACE").is_ok_and(|value| value == "1");
+    let visible = || window::panel(app).is_some_and(|panel| panel.is_visible().unwrap_or(false));
+    if tracing && visible() {
+        eprintln!("panel visible in {} ms", start.elapsed().as_millis());
+    }
+}
+
+fn on_tray(app: &AppHandle, action: TrayAction) {
+    match action {
+        TrayAction::Open => window::show(app),
+        TrayAction::Settings => {
+            window::show(app);
+            let _ = app.emit("open-settings", ());
+        }
+        TrayAction::Autostart(enabled) => {
+            // The failure is already logged and the checkbox shows the real state.
+            let _ = commands::apply_autostart(app, enabled);
+        }
+        TrayAction::Quit => app.exit(0),
+    }
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let app = app.handle();
+    let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+    tray::create(app, autostart, on_tray)?;
+    // A taken shortcut must not stop the app: the tray stays usable and Ajustes shows the error.
+    if let Err(error) = hotkey::register(app, hotkey::DEFAULT) {
+        app.state::<AppState>().preferences().shortcut_error = Some(error);
+    }
+    Ok(())
+}
+
+pub fn run() -> tauri::Result<()> {
+    tauri::Builder::default()
+        // Must be the first plugin.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            window::show(app)
+        }))
+        .plugin(hotkey::plugin(on_hotkey))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState::default())
+        .manage(FocusTarget::default())
+        .setup(setup)
+        .on_window_event(|panel, event| match event {
+            WindowEvent::Focused(false)
+                if !panel.state::<AppState>().dialog_open.load(Ordering::SeqCst) =>
+            {
+                window::hide(panel.app_handle());
+            }
+            // Closing only hides; "Salir" in the tray is the way out.
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                window::hide(panel.app_handle());
+            }
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::list_local,
+            commands::search_klipy,
+            commands::list_favorites,
+            commands::set_favorite,
+            commands::use_sticker,
+            commands::get_settings,
+            commands::set_shortcut,
+            commands::choose_folder,
+            commands::set_autostart,
+            commands::set_klipy_key,
+            commands::hide_panel,
+        ])
+        .run(tauri::generate_context!())
+}

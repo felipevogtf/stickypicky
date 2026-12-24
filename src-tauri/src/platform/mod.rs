@@ -1,1 +1,8 @@
+//! Everything that talks to Windows. It knows nothing about providers or storage.
+
 pub mod clipboard;
+pub mod focus;
+pub mod hotkey;
+pub mod paste;
+pub mod tray;
+pub mod window;
