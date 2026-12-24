@@ -23,6 +23,8 @@ Es un prototipo: Windows 11, sin instalador firmado ni actualizaciones.
 ## Límites conocidos
 
 - No hay forma oficial de pegar un sticker nativo: cada app lo recibe como imagen o archivo. Ver [docs/pegado.md](docs/pegado.md).
+- En WhatsApp, los animados quedan fijos.
+- Con «reducir movimiento» activado en Windows, los stickers animados se siguen moviendo en el panel.
 - Pegar reemplaza lo que había en el portapapeles.
 - En programas abiertos como administrador, el sticker solo queda copiado.
 - Un animado de KLIPY copiado sin pegar deja de estar disponible a los 5 minutos.
