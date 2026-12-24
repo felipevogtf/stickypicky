@@ -1,0 +1,85 @@
+<header>
+  <button #backButton type="button" class="icon" aria-label="Volver" (click)="back.emit()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+  </button>
+  <h1>Ajustes</h1>
+</header>
+
+@if (store.settings(); as settings) {
+  <div class="body">
+    <section aria-labelledby="shortcut-title">
+      <h2 id="shortcut-title">Atajo para abrir</h2>
+      <div class="line">
+        <span class="keys">
+          @for (key of recording() ? heldKeys() : shortcutKeys(); track $index) {
+            @if (!$first) {
+              +
+            }
+            <kbd>{{ key }}</kbd>
+          }
+        </span>
+        <button
+          type="button"
+          class="secondary"
+          (click)="startRecording()"
+          (keydown)="onRecorderKeydown($event)"
+          (blur)="recording.set(false)"
+        >
+          {{ recording() ? 'Presiona las teclas…' : 'Cambiar' }}
+        </button>
+      </div>
+      <p class="hint">Combina Win, Ctrl, Alt o Shift con otra tecla. Esc cancela.</p>
+      <p class="error" role="alert">{{ errorFor('shortcut') }}</p>
+    </section>
+
+    <section aria-labelledby="folder-title">
+      <h2 id="folder-title">Tu carpeta de stickers</h2>
+      <div class="line">
+        <span class="path">{{ settings.folder ?? 'Sin carpeta' }}</span>
+        <button type="button" class="secondary" (click)="chooseFolder()">Elegir carpeta</button>
+      </div>
+      <p class="error" role="alert">{{ errorFor('folder') }}</p>
+    </section>
+
+    <section>
+      <label class="line">
+        <span>Iniciar con Windows</span>
+        <input
+          #autostart
+          type="checkbox"
+          role="switch"
+          [checked]="settings.autostart"
+          (change)="setAutostart(autostart)"
+        />
+      </label>
+      <p class="error" role="alert">{{ errorFor('autostart') }}</p>
+    </section>
+
+    <section aria-labelledby="key-title">
+      <h2 id="key-title">Clave de KLIPY</h2>
+      @if (settings.hasKlipyKey) {
+        <div class="line">
+          <span>Guardada</span>
+          <button type="button" class="secondary" (click)="deleteKey()">Borrar clave</button>
+        </div>
+      }
+      <form class="line" (submit)="saveKey($event, key)">
+        <input
+          #key
+          type="password"
+          autocomplete="off"
+          [attr.aria-label]="settings.hasKlipyKey ? 'Nueva clave de KLIPY' : 'Clave de KLIPY'"
+          [placeholder]="settings.hasKlipyKey ? 'Reemplazar clave' : 'Pega tu clave'"
+        />
+        <button type="submit" class="secondary">Guardar</button>
+      </form>
+      <p class="hint">Consíguela en <span class="selectable">partner.klipy.com</span></p>
+      <p class="error" role="alert">{{ errorFor('key') }}</p>
+    </section>
+  </div>
+} @else if (store.error()) {
+  <div class="body">
+    <p>No pudimos leer los ajustes.</p>
+    <button type="button" class="primary" (click)="store.load()">Reintentar</button>
+  </div>
+}

@@ -1,0 +1,103 @@
+<header>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
+    </svg>
+    <input
+      #search
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      spellcheck="false"
+      aria-autocomplete="list"
+      aria-expanded="true"
+      [attr.aria-controls]="gridId"
+      [attr.aria-activedescendant]="activeId()"
+      [attr.aria-label]="placeholder()"
+      [placeholder]="placeholder()"
+      [value]="query()"
+      (input)="onInput(search.value)"
+    />
+  </div>
+  <button type="button" class="icon" aria-label="Ajustes" title="Ajustes" (click)="openSettings()">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path
+        d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"
+      />
+      <circle cx="12" cy="12" r="7" />
+    </svg>
+  </button>
+</header>
+
+<div
+  class="tabs"
+  role="tablist"
+  aria-label="Origen"
+  tabindex="-1"
+  (keydown)="onTabsKeydown($event)"
+>
+  @for (item of tabs; track item.id) {
+    <button
+      type="button"
+      role="tab"
+      [id]="'tab-' + item.id"
+      [attr.aria-selected]="item.id === tab()"
+      [attr.tabindex]="item.id === tab() ? 0 : -1"
+      aria-controls="results"
+      (click)="selectTab(item.id); focusSearch()"
+    >
+      {{ item.label }}
+    </button>
+  }
+</div>
+
+@if (tab() === 'explore' && sections().length) {
+  <p class="attribution">Con tecnología de KLIPY</p>
+}
+
+<div
+  id="results"
+  class="results"
+  role="tabpanel"
+  tabindex="-1"
+  [attr.aria-labelledby]="'tab-' + tab()"
+  [attr.aria-busy]="loading()"
+  (scroll)="onScroll($event)"
+>
+  @if (loading()) {
+    <div class="skeleton" aria-hidden="true">
+      @for (item of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; track item) {
+        <span></span>
+      }
+    </div>
+  } @else {
+    <app-sticker-grid
+      [sections]="sections()"
+      [active]="active()"
+      (chosen)="use($event, 'paste'); focusSearch()"
+      (favoriteToggled)="toggleFavorite($event)"
+    />
+    @if (status(); as state) {
+      <div class="status">
+        <p>{{ state.text }}</p>
+        @if (state.action; as action) {
+          <button type="button" class="primary" (click)="action.run()">{{ action.label }}</button>
+        }
+      </div>
+    }
+  }
+</div>
+
+@if (notice()) {
+  <p class="notice" aria-hidden="true">{{ notice() }}</p>
+}
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+<footer>
+  <span><kbd>Enter</kbd> pegar</span>
+  <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> copiar</span>
+  <span><kbd>Ctrl</kbd>+<kbd>D</kbd> favorito</span>
+  <span><kbd>Esc</kbd> cerrar</span>
+</footer>
