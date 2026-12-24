@@ -60,7 +60,9 @@
       @if (settings.hasKlipyKey) {
         <div class="line">
           <span>Guardada</span>
-          <button type="button" class="secondary" (click)="deleteKey()">Borrar clave</button>
+          <button type="button" class="secondary" (click)="backButton.focus(); deleteKey()">
+            Borrar clave
+          </button>
         </div>
       }
       <form class="line" (submit)="saveKey($event, key)">
@@ -80,6 +82,8 @@
 } @else if (store.error()) {
   <div class="body">
     <p>No pudimos leer los ajustes.</p>
-    <button type="button" class="primary" (click)="store.load()">Reintentar</button>
+    <button type="button" class="primary" (click)="backButton.focus(); store.load()">
+      Reintentar
+    </button>
   </div>
 }

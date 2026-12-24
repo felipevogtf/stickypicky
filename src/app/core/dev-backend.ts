@@ -24,7 +24,6 @@ function sticker(source: StickerSource, index: number): Sticker {
     id: String(index),
     title: `Sticker ${index}`,
     preview: `data:image/svg+xml,${encodeURIComponent(svg)}`,
-    animated: false,
     favorite: favorites.has(`${source}:${index}`),
   };
 }

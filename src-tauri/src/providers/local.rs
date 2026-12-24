@@ -1,10 +1,8 @@
 //! Stickers from the folder the user chose.
 
-use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
 use super::animation::is_animated;
@@ -15,33 +13,19 @@ const EXTENSIONS: [&str; 5] = ["png", "webp", "gif", "jpg", "jpeg"];
 const MAX_FILES: usize = 5000;
 const MAX_ENTRIES: usize = 50_000;
 
-#[derive(Default)]
-pub struct Local {
-    /// Whether each file is animated, valid while its date and size do not change.
-    animated: Mutex<HashMap<PathBuf, (SystemTime, u64, bool)>>,
-}
-
 struct Found {
     /// Path relative to the folder, with `/`.
     id: String,
     path: PathBuf,
     /// Created or modified, whichever is later: a copied file keeps its old modification date.
     added: SystemTime,
-    modified: SystemTime,
-    size: u64,
 }
 
 impl Found {
     fn new(id: String, path: PathBuf, metadata: &fs::Metadata) -> Self {
         let modified = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
         let added = metadata.created().unwrap_or(modified).max(modified);
-        Self {
-            id,
-            path,
-            added,
-            modified,
-            size: metadata.len(),
-        }
+        Self { id, path, added }
     }
 
     fn title(&self) -> String {
@@ -152,68 +136,50 @@ fn locate(folder: &Path, id: &str) -> Option<Found> {
     Some(Found::new(id.to_owned(), path, &metadata))
 }
 
-impl Local {
-    fn animated(&self, found: &Found) -> bool {
-        let lock = || self.animated.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(&(modified, size, animated)) = lock().get(&found.path) {
-            if modified == found.modified && size == found.size {
-                return animated;
-            }
-        }
-        let animated = File::open(&found.path).is_ok_and(|file| is_animated(BufReader::new(file)));
-        lock().insert(found.path.clone(), (found.modified, found.size, animated));
-        animated
+fn to_sticker(found: Found) -> Sticker {
+    Sticker {
+        source: StickerSource::Local,
+        title: found.title(),
+        preview: found.path.to_string_lossy().into_owned(),
+        favorite: false,
+        id: found.id,
     }
+}
 
-    fn to_sticker(&self, found: Found) -> Sticker {
-        Sticker {
-            source: StickerSource::Local,
-            title: found.title(),
-            preview: found.path.to_string_lossy().into_owned(),
-            animated: self.animated(&found),
-            favorite: false,
-            id: found.id,
-        }
+/// Newest first. Without a chosen folder there is nothing to list.
+pub fn list(folder: Option<&Path>, query: &str) -> Result<Vec<Sticker>, AppError> {
+    let Some(folder) = folder else {
+        return Ok(Vec::new());
+    };
+    if !folder.is_dir() {
+        return Err(AppError::FolderMissing);
     }
+    let mut found = scan(folder).map_err(|error| {
+        eprintln!("could not read the sticker folder: {error}");
+        AppError::Unexpected("No se pudo leer la carpeta de stickers.")
+    })?;
+    found.retain(|item| matches(item, query));
+    found.sort_by(|a, b| b.added.cmp(&a.added).then_with(|| a.id.cmp(&b.id)));
+    Ok(found.into_iter().map(to_sticker).collect())
+}
 
-    /// Newest first. Without a chosen folder there is nothing to list.
-    pub fn list(&self, folder: Option<&Path>, query: &str) -> Result<Vec<Sticker>, AppError> {
-        let Some(folder) = folder else {
-            return Ok(Vec::new());
-        };
-        if !folder.is_dir() {
-            return Err(AppError::FolderMissing);
-        }
-        let mut found = scan(folder).map_err(|error| {
-            eprintln!("could not read the sticker folder: {error}");
-            AppError::Unexpected("No se pudo leer la carpeta de stickers.")
-        })?;
-        found.retain(|item| matches(item, query));
-        found.sort_by(|a, b| b.added.cmp(&a.added).then_with(|| a.id.cmp(&b.id)));
-        Ok(found
-            .into_iter()
-            .map(|item| self.to_sticker(item))
-            .collect())
-    }
+pub fn sticker(folder: &Path, id: &str) -> Option<Sticker> {
+    locate(folder, id).map(to_sticker)
+}
 
-    pub fn sticker(&self, folder: &Path, id: &str) -> Option<Sticker> {
-        locate(folder, id).map(|found| self.to_sticker(found))
+pub fn resolve(folder: Option<&Path>, id: &str) -> Result<ResolvedSticker, AppError> {
+    let found = folder
+        .and_then(|folder| locate(folder, id))
+        .ok_or(AppError::NotFound)?;
+    if File::open(&found.path).is_ok_and(|file| is_animated(BufReader::new(file))) {
+        return Ok(ResolvedSticker::AsFile(found.path));
     }
-
-    pub fn resolve(&self, folder: Option<&Path>, id: &str) -> Result<ResolvedSticker, AppError> {
-        let found = folder
-            .and_then(|folder| locate(folder, id))
-            .ok_or(AppError::NotFound)?;
-        if self.animated(&found) {
-            return Ok(ResolvedSticker::AsFile(found.path));
-        }
-        fs::read(&found.path)
-            .map(ResolvedSticker::AsImage)
-            .map_err(|error| {
-                eprintln!("could not read the sticker: {error}");
-                AppError::NotFound
-            })
-    }
+    fs::read(&found.path)
+        .map(ResolvedSticker::AsImage)
+        .map_err(|error| {
+            eprintln!("could not read the sticker: {error}");
+            AppError::NotFound
+        })
 }
 
 #[cfg(test)]
@@ -244,21 +210,18 @@ mod tests {
         write(root, "Canción_feliz.PNG", b"x")?;
         write(root, "Gatos/muy-serio.gif", &samples::gif(2)?)?;
         write(root, "notes.txt", b"x")?;
-        let local = Local::default();
 
-        let all = local.list(Some(root), "")?;
+        let all = list(Some(root), "")?;
         assert_eq!(ids(&all), ["Canción_feliz.PNG", "Gatos/muy-serio.gif"]);
 
-        let song = local.list(Some(root), "  FELIZ cancion ")?;
+        let song = list(Some(root), "  FELIZ cancion ")?;
         assert_eq!(song[0].title, "Canción feliz");
-        assert!(!song[0].animated);
         // The subfolder counts, and every word has to match.
         assert_eq!(
-            ids(&local.list(Some(root), "gato serio")?),
+            ids(&list(Some(root), "gato serio")?),
             ["Gatos/muy-serio.gif"]
         );
-        assert!(local.list(Some(root), "gato feliz")?.is_empty());
-        assert!(local.list(Some(root), "gato")?[0].animated);
+        assert!(list(Some(root), "gato feliz")?.is_empty());
         Ok(())
     }
 
@@ -268,20 +231,16 @@ mod tests {
         write(dir.path(), "old.png", b"x")?;
         std::thread::sleep(std::time::Duration::from_millis(30));
         write(dir.path(), "new.png", b"x")?;
-        let list = Local::default().list(Some(dir.path()), "")?;
-        assert_eq!(list[0].id, "new.png");
+        let stickers = list(Some(dir.path()), "")?;
+        assert_eq!(stickers[0].id, "new.png");
         Ok(())
     }
 
     #[test]
     fn no_folder_is_empty_and_a_deleted_one_is_an_error() -> Result<(), AppError> {
-        let local = Local::default();
-        assert!(local.list(None, "")?.is_empty());
+        assert!(list(None, "")?.is_empty());
         let gone = std::env::temp_dir().join("pegatina-test-no-such-folder");
-        assert_eq!(
-            local.list(Some(&gone), "").err(),
-            Some(AppError::FolderMissing)
-        );
+        assert_eq!(list(Some(&gone), "").err(), Some(AppError::FolderMissing));
         Ok(())
     }
 
@@ -291,13 +250,12 @@ mod tests {
         let dir = TestDir::new("local-resolve")?;
         write(dir.path(), "a/still.gif", &samples::gif(1)?)?;
         write(dir.path(), "a/moving.gif", &samples::gif(2)?)?;
-        let local = Local::default();
         assert_eq!(
-            local.resolve(Some(dir.path()), "a/still.gif")?,
+            resolve(Some(dir.path()), "a/still.gif")?,
             ResolvedSticker::AsImage(samples::gif(1)?)
         );
         assert_eq!(
-            local.resolve(Some(dir.path()), "a/moving.gif")?,
+            resolve(Some(dir.path()), "a/moving.gif")?,
             ResolvedSticker::AsFile(dir.path().join("a").join("moving.gif"))
         );
         Ok(())
@@ -332,7 +290,7 @@ mod tests {
         }
         assert!(locate(&root, "in.png").is_some());
         // The scan does not go through the junction either.
-        assert_eq!(ids(&Local::default().list(Some(&root), "")?), ["in.png"]);
+        assert_eq!(ids(&list(Some(&root), "")?), ["in.png"]);
         // Removed first, so that cleaning up never goes through it.
         fs::remove_dir(root.join("link"))?;
         Ok(())

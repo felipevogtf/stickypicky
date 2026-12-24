@@ -95,9 +95,12 @@ pub fn hide(app: &AppHandle) {
     let _ = window.is_visible();
 }
 
+pub fn is_visible(app: &AppHandle) -> bool {
+    panel(app).is_some_and(|window| window.is_visible().unwrap_or(false))
+}
+
 pub fn toggle(app: &AppHandle) {
-    let visible = panel(app).is_some_and(|window| window.is_visible().unwrap_or(false));
-    if visible {
+    if is_visible(app) {
         hide(app);
     } else {
         show(app);

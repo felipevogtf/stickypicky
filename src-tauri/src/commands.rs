@@ -1,7 +1,7 @@
 //! The only surface the panel can see.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use tauri::{AppHandle, Manager, State};
@@ -14,7 +14,7 @@ use crate::domain::{
 use crate::platform::focus::{self, FocusTarget};
 use crate::platform::{clipboard, hotkey, paste, tray, window};
 use crate::providers::klipy::Klipy;
-use crate::providers::local::Local;
+use crate::providers::{local, still};
 use crate::storage::favorites::{self, FavoriteList};
 use crate::storage::settings::{self, Saved};
 use crate::storage::{credentials, JsonStore};
@@ -25,15 +25,16 @@ pub struct AppState {
     pub shortcut_error: Mutex<Option<AppError>>,
     /// The panel must not hide while the folder dialog has the focus.
     pub dialog_open: AtomicBool,
-    /// A double click must not paste twice.
-    pasting: AtomicBool,
+    /// Number of the latest `use_sticker`: it replaces the ones still waiting.
+    requests: AtomicU64,
+    /// One delivery at a time: they share the clipboard and the focus.
+    pasting: Mutex<()>,
 }
 
 /// The stickers and what is remembered about them.
 pub struct Library {
     settings: Mutex<JsonStore<Saved>>,
     favorites: Mutex<JsonStore<FavoriteList>>,
-    local: Local,
     klipy: Klipy,
 }
 
@@ -46,7 +47,6 @@ impl Library {
         Ok(Self {
             settings: Mutex::new(settings::open(config)),
             favorites: Mutex::new(favorites::open(config)),
-            local: Local::default(),
             klipy: Klipy::new(temp)?,
         })
     }
@@ -110,7 +110,7 @@ async fn resolve_sticker(
             let app = app.clone();
             blocking(move || {
                 let library = app.state::<Library>();
-                library.local.resolve(library.folder().as_deref(), &id)
+                local::resolve(library.folder().as_deref(), &id)
             })
             .await
         }
@@ -123,71 +123,102 @@ fn copy_to_clipboard(app: &AppHandle, sticker: &ResolvedSticker) -> Result<(), A
         window::handle(app).ok_or_else(|| unexpected(FAILED, "the panel window is gone"))?;
     match sticker {
         ResolvedSticker::AsFile(path) => clipboard::copy_file(owner, path),
-        ResolvedSticker::AsImage(bytes) => {
-            let image =
-                image::load_from_memory(bytes).map_err(|error| unexpected(FAILED, error))?;
-            clipboard::copy_image(owner, &image.into_rgba8())
-        }
+        ResolvedSticker::AsImage(bytes) => clipboard::copy_image(owner, &still::decode(bytes)?),
     }
     .map_err(|error| unexpected(FAILED, error))
 }
 
+/// What a `use_sticker` was asked for: an opening of the panel and a request number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Ticket {
+    opening: u64,
+    request: u64,
+}
+
+impl Ticket {
+    fn latest(app: &AppHandle) -> Self {
+        Self {
+            opening: app.state::<FocusTarget>().current().number,
+            request: app.state::<AppState>().requests.load(Ordering::SeqCst),
+        }
+    }
+}
+
+/// False once the user dismissed the panel, opened it again or picked another sticker:
+/// delivering then would paste into an app they did not choose it for.
+fn still_wanted(asked: Ticket, latest: Ticket, panel_visible: bool) -> bool {
+    panel_visible && asked == latest
+}
+
 /// Copy, hide, give the focus back, check it and only then paste. Blocks.
-fn deliver(app: &AppHandle, sticker: &ResolvedSticker, mode: UseMode) -> Result<(), AppError> {
-    // Dismissed while the sticker was downloading: leave the user alone.
-    if !window::panel(app).is_some_and(|panel| panel.is_visible().unwrap_or(false)) {
+fn deliver(
+    app: &AppHandle,
+    sticker: Result<ResolvedSticker, AppError>,
+    mode: UseMode,
+    asked: Ticket,
+    target: Option<isize>,
+) -> Result<(), AppError> {
+    let state = app.state::<AppState>();
+    let _one_at_a_time = lock(&state.pasting);
+    let wanted = || still_wanted(asked, Ticket::latest(app), window::is_visible(app));
+    if !wanted() {
         return Ok(());
     }
-    copy_to_clipboard(app, sticker)?;
-    if mode == UseMode::Copy {
-        window::hide(app);
-        return Ok(());
-    }
-    let Some(target) = app
-        .state::<FocusTarget>()
-        .get()
-        .filter(|&target| focus::accepts_input(target))
-    else {
-        return Err(AppError::CopiedOnly);
+    copy_to_clipboard(app, &sticker?)?;
+    // `None` when only copying.
+    let target = match mode {
+        UseMode::Copy => None,
+        UseMode::Paste => Some(
+            target
+                .filter(|&target| focus::accepts_input(target))
+                .ok_or(AppError::CopiedOnly)?,
+        ),
     };
+    // Hiding moves the focus, so the key that picked the sticker has to be up by then.
+    let released = paste::wait_for_release();
+    if !wanted() {
+        return Ok(());
+    }
+    if !released {
+        return target.map_or(Ok(()), |_| Err(AppError::CopiedOnly));
+    }
     window::hide(app);
-    if focus::restore(target) && paste::send_paste() {
+    let Some(target) = target else {
+        return Ok(());
+    };
+    if focus::restore(target) && paste::triggers_released() && paste::send_paste() {
         return Ok(());
     }
     window::reveal(app);
     Err(AppError::CopiedOnly)
 }
 
-/// Clears the flag however `use_sticker` ends.
-struct Busy<'a>(&'a AtomicBool);
-
-impl Drop for Busy<'_> {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
-}
-
 #[tauri::command]
 pub async fn use_sticker(
     app: AppHandle,
-    state: State<'_, AppState>,
     source: StickerSource,
     id: String,
     mode: UseMode,
 ) -> Result<(), AppError> {
-    if state.pasting.swap(true, Ordering::SeqCst) {
-        return Ok(());
-    }
-    let _busy = Busy(&state.pasting);
-    let sticker = resolve_sticker(&app, source, id).await?;
-    blocking(move || deliver(&app, &sticker, mode)).await
+    // Taken before any waiting: the opening, and its app, that the sticker was picked in.
+    let opening = app.state::<FocusTarget>().current();
+    let asked = Ticket {
+        opening: opening.number,
+        request: app
+            .state::<AppState>()
+            .requests
+            .fetch_add(1, Ordering::SeqCst)
+            + 1,
+    };
+    let sticker = resolve_sticker(&app, source, id).await;
+    blocking(move || deliver(&app, sticker, mode, asked, opening.target)).await
 }
 
 #[tauri::command]
 pub async fn list_local(app: AppHandle, query: String) -> Result<Vec<Sticker>, AppError> {
     blocking(move || {
         let library = app.state::<Library>();
-        let mut stickers = library.local.list(library.folder().as_deref(), &query)?;
+        let mut stickers = local::list(library.folder().as_deref(), &query)?;
         library.favorites().mark(&mut stickers);
         Ok(stickers)
     })
@@ -218,7 +249,7 @@ pub async fn list_favorites(app: AppHandle) -> Result<Favorites, AppError> {
         // Files that are gone are not shown, but stay marked in case they come back.
         Ok(ids
             .iter()
-            .filter_map(|id| library.local.sticker(&folder, id))
+            .filter_map(|id| local::sticker(&folder, id))
             .collect())
     })
     .await?;
@@ -356,4 +387,29 @@ pub fn set_klipy_key(app: AppHandle, key: String) -> Result<Settings, AppError> 
 #[tauri::command]
 pub fn hide_panel(app: AppHandle) {
     window::hide(&app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delivers_only_the_latest_pick_of_the_opening_still_on_screen() {
+        let asked = Ticket {
+            opening: 3,
+            request: 7,
+        };
+        assert!(still_wanted(asked, asked, true));
+        assert!(!still_wanted(asked, asked, false), "dismissed");
+        let reopened = Ticket {
+            opening: 4,
+            ..asked
+        };
+        assert!(!still_wanted(asked, reopened, true), "another opening");
+        let superseded = Ticket {
+            request: 8,
+            ..asked
+        };
+        assert!(!still_wanted(asked, superseded, true), "superseded");
+    }
 }

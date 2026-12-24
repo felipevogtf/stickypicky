@@ -56,8 +56,6 @@ impl Item {
             id: self.slug.clone(),
             title: self.title.clone(),
             preview: preview.to_owned(),
-            // Only the download tells for sure; a GIF rendition means it is meant to move.
-            animated: self.url(&["sm", "xs", "md", "hd"], &["gif"]).is_some(),
             favorite: false,
         })
     }

@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ERROR_MESSAGES } from '../../core/app-error';
+import { errorText } from '../../core/app-error';
 import { AppError } from '../../core/models';
 import { SettingsStore } from '../../core/settings-store';
 import { StickerApi } from '../../core/sticker-api';
@@ -49,7 +49,7 @@ export class Settings {
     const failure = this.failure();
     if (failure?.field === field) return failure.text;
     const saved = this.store.settings()?.shortcutError;
-    return field === 'shortcut' && saved ? ERROR_MESSAGES[saved.code] : '';
+    return field === 'shortcut' && saved ? errorText(saved) : '';
   }
 
   protected startRecording(): void {
@@ -103,7 +103,7 @@ export class Settings {
       await action();
       return true;
     } catch (error) {
-      this.failure.set({ field, text: ERROR_MESSAGES[(error as AppError).code] });
+      this.failure.set({ field, text: errorText(error as AppError) });
       return false;
     }
   }

@@ -16,7 +16,7 @@ lto = "thin"
 strip = true
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "net", "time"] }

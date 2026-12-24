@@ -39,7 +39,12 @@ Eventos de Rust al panel: `panel-shown` (enfocar el buscador y recargar) y `open
 - **Orden al pegar:** copiar, ocultar el panel, devolver el foco, comprobarlo y recién entonces enviar `Ctrl + V`. Si el foco no volvió, el panel reaparece
   con el error `copiedOnly`, sin emitir `panel-shown` para no recargar. Igual si la app de destino corre como administrador, porque Windows descarta las
   teclas sin avisar. Nunca se envía `Enter`.
-- **Si el panel se cierra mientras un sticker se descarga, no se copia ni se pega nada.**
+- **Un sticker solo se entrega en la misma apertura del panel en que se eligió.** Si mientras se descarga el panel se cierra, se vuelve a abrir o se elige
+  otro, no se copia ni se pega nada. Gana siempre la última elección.
+- **El foco no sale del panel con `Enter` o el clic apretados:** la repetición de `Enter` llegaría al chat y enviaría el mensaje. Se espera hasta 1 s; si
+  siguen apretados, `copiedOnly` con el panel a la vista.
+- **El atajo global necesita `Win` o `Alt`, o `Ctrl` con `Shift`.** `Ctrl` con una sola tecla rompería los atajos de todas las apps, incluido pegar.
+- **Las imágenes fijas de más de 40 megapíxeles se rechazan** antes de decodificarlas, y se respeta la orientación EXIF.
 - **Los ajustes y favoritos** son `settings.json` y `favorites.json` en la carpeta de configuración de la app. Se escriben de forma atómica; uno dañado se
   renombra a `.bak`. Si guardar falla, el comando falla y en memoria queda lo que hay en disco.
 - **Imagen fija:** se copia como `PNG` y `CF_DIBV5`. **Animada:** como archivo (`CF_HDROP`), porque un mapa de bits no guarda cuadros.

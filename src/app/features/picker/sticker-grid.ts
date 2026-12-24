@@ -6,14 +6,16 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
 import { Sticker } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
-import { toRows } from './grid-navigation';
 
 export const COLUMNS = 4;
+/** Stickers rendered at a time: a folder can hold thousands. */
+export const PAGE_SIZE = 200;
 export const GRID_ID = 'sticker-grid';
 export const cellId = (index: number) => `sticker-${index}`;
 
@@ -39,6 +41,8 @@ export class StickerGrid {
 
   readonly sections = input.required<Section[]>();
   readonly active = input(-1);
+  /** Identifies the list being shown; a new one is rendered from its first page. */
+  readonly listKey = input('');
   readonly chosen = output<Sticker>();
   readonly favoriteToggled = output<Sticker>();
 
@@ -46,13 +50,25 @@ export class StickerGrid {
   protected readonly cellId = cellId;
   private readonly broken = signal<ReadonlySet<string>>(new Set());
 
+  private readonly limit = linkedSignal<{ key: string; active: number }, number>({
+    source: () => ({ key: this.listKey(), active: this.active() }),
+    computation: ({ key, active }, previous) => {
+      let limit = previous?.source.key === key ? previous.value : PAGE_SIZE;
+      while (active >= limit - COLUMNS) limit += PAGE_SIZE;
+      return limit;
+    },
+  });
+
   protected readonly view = computed(() => {
     let index = 0;
     return this.sections().map((section) => ({
       ...section,
-      rows: toRows(section.items, COLUMNS).map((row) =>
-        row.map((sticker) => ({ sticker, index: index++, src: this.api.previewSrc(sticker) })),
-      ),
+      cells: section.items.slice(0, Math.max(this.limit() - index, 0)).map((sticker) => ({
+        key: `${sticker.source}:${sticker.id}`,
+        sticker,
+        index: index++,
+        src: this.api.previewSrc(sticker),
+      })),
     }));
   });
 
@@ -63,6 +79,11 @@ export class StickerGrid {
       const cell = this.host.nativeElement.querySelector(`#${cellId(index)}`);
       cell?.scrollIntoView?.({ block: 'nearest' });
     });
+  }
+
+  showMore(): void {
+    const total = this.sections().reduce((sum, section) => sum + section.items.length, 0);
+    if (this.limit() < total) this.limit.update((limit) => limit + PAGE_SIZE);
   }
 
   protected isBroken(src: string): boolean {

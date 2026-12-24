@@ -1,4 +1,4 @@
-import { toAppError } from './app-error';
+import { errorText, toAppError } from './app-error';
 
 describe('toAppError', () => {
   it('keeps backend errors', () => {
@@ -9,9 +9,15 @@ describe('toAppError', () => {
   });
 
   it('turns anything else into unexpected', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (const thrown of ['boom', new Error('boom'), { code: 'toString' }, null, undefined]) {
       expect(toAppError(thrown).code).toBe('unexpected');
     }
-    expect(toAppError(new Error('boom')).message).toBe('boom');
+  });
+
+  it('prefers the backend message only where it is more precise', () => {
+    expect(errorText({ code: 'unexpected', message: 'Muy grande.' })).toBe('Muy grande.');
+    expect(errorText({ code: 'offline', message: 'x' })).toBe('No hay conexión.');
+    expect(errorText(toAppError(new Error('boom')))).toBe('Algo salió mal.');
   });
 });

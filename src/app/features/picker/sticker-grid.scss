@@ -1,10 +1,8 @@
-.row {
+.cells {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding-block-end: 4px;
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 98px;
 }
 
 .cell {
@@ -12,6 +10,8 @@
   aspect-ratio: 1;
   border-radius: 8px;
   scroll-margin-block: 32px 4px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 94px;
 
   &:hover {
     background: var(--hover);

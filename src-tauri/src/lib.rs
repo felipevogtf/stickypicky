@@ -24,8 +24,7 @@ fn on_hotkey(app: &AppHandle) {
     }
     window::toggle(app);
     let tracing = std::env::var("PEGATINA_TRACE").is_ok_and(|value| value == "1");
-    let visible = || window::panel(app).is_some_and(|panel| panel.is_visible().unwrap_or(false));
-    if tracing && visible() {
+    if tracing && window::is_visible(app) {
         eprintln!("panel visible in {} ms", start.elapsed().as_millis());
     }
 }

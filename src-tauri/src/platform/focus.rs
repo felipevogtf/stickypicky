@@ -31,22 +31,31 @@ const SHELL_CLASSES: [&str; 6] = [
     "TopLevelWindowForOverflowXamlIsland",
 ];
 
-/// Window handle kept as a number, because `HWND` cannot cross threads.
+/// One opening of the panel.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Opening {
+    /// Grows every time the panel is opened.
+    pub number: u64,
+    /// The app to return to. A number, because `HWND` cannot cross threads.
+    pub target: Option<isize>,
+}
+
 #[derive(Default)]
-pub struct FocusTarget(Mutex<Option<isize>>);
+pub struct FocusTarget(Mutex<Opening>);
 
 impl FocusTarget {
-    /// Call before showing the panel.
+    /// Call before showing the panel: it starts a new opening.
     pub fn remember(&self, panel: HWND) {
         let foreground = unsafe { GetForegroundWindow() };
+        let mut opening = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        opening.number += 1;
         if foreground != panel {
             // Opened from the tray there is no app to return to: forget the old one rather than paste into it.
-            *self.0.lock().unwrap_or_else(PoisonError::into_inner) =
-                is_app_window(foreground).then_some(foreground.0 as isize);
+            opening.target = is_app_window(foreground).then_some(foreground.0 as isize);
         }
     }
 
-    pub fn get(&self) -> Option<isize> {
+    pub fn current(&self) -> Opening {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

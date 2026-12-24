@@ -9,7 +9,6 @@ const sticker = (id: string): Sticker => ({
   id,
   title: id,
   preview: id,
-  animated: false,
   favorite: false,
 });
 
@@ -27,6 +26,8 @@ describe('Picker', () => {
     searchKlipy: vi.fn(),
     useSticker: vi.fn(),
     hidePanel: vi.fn(),
+    chooseFolder: vi.fn(),
+    listFavorites: vi.fn(),
     onPanelShown: vi.fn(),
     previewSrc: (item: Sticker) => item.preview,
   };
@@ -112,5 +113,64 @@ describe('Picker', () => {
     press('Tab', { ctrlKey: true });
     await settle();
     expect(api.searchKlipy).toHaveBeenCalledWith('', 1);
+  });
+
+  it('returns focus to the search box when a status button disappears', async () => {
+    document.body.append(fixture.nativeElement);
+    api.chooseFolder.mockResolvedValue(settings);
+    TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
+    await settle();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.status button');
+    button.focus();
+    button.click();
+    await settle();
+    expect(document.activeElement).toBe(input);
+    fixture.nativeElement.remove();
+  });
+
+  it('lets a newer choice replace a slow one, showing that it is preparing', async () => {
+    const notice = () => fixture.nativeElement.querySelector('.notice')?.textContent.trim();
+    const finish: (() => void)[] = [];
+    api.useSticker.mockImplementation(() => new Promise<void>((done) => finish.push(done)));
+    press('Enter', { ctrlKey: true });
+    await settle();
+    expect(notice()).toBe('Preparando…');
+    press('ArrowDown');
+    press('ArrowRight');
+    await settle();
+    press('Enter');
+    expect(api.useSticker).toHaveBeenLastCalledWith('local', 'b', 'paste');
+    await settle();
+    finish[0]();
+    await settle();
+    expect(notice()).toBe('Preparando…');
+    finish[1]();
+    await settle();
+    expect(notice()).toBeUndefined();
+  });
+
+  it('renders a huge folder by pages', async () => {
+    api.listLocal.mockResolvedValue(Array.from({ length: 500 }, (_, i) => sticker(`s${i}`)));
+    type('s');
+    await settle();
+    const rendered = () => fixture.nativeElement.querySelectorAll('[role="option"]').length;
+    expect(rendered()).toBe(200);
+    press('ArrowDown');
+    await settle();
+    press('End');
+    await settle();
+    expect(rendered()).toBe(500);
+  });
+
+  it('filters local favorites by every word, ignoring accents', async () => {
+    api.listFavorites.mockResolvedValue({
+      local: [{ ...sticker('gatos/a'), title: 'Canción feliz' }, sticker('b')],
+      klipy: [],
+      klipyError: null,
+    });
+    press('Tab', { ctrlKey: true, shiftKey: true });
+    type('gatos CANCION');
+    await settle();
+    expect(fixture.nativeElement.querySelectorAll('[role="option"]').length).toBe(1);
   });
 });

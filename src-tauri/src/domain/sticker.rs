@@ -26,7 +26,6 @@ pub struct Sticker {
     pub title: String,
     /// Absolute path for local stickers, https URL for KLIPY ones.
     pub preview: String,
-    pub animated: bool,
     pub favorite: bool,
 }
 
@@ -67,7 +66,6 @@ mod tests {
                 id: "1".into(),
                 title: "Hi".into(),
                 preview: "https://static.klipy.com/a.webp".into(),
-                animated: true,
                 favorite: false,
             }],
             has_next: true,
@@ -80,7 +78,6 @@ mod tests {
                     "id": "1",
                     "title": "Hi",
                     "preview": "https://static.klipy.com/a.webp",
-                    "animated": true,
                     "favorite": false
                 }],
                 "hasNext": true

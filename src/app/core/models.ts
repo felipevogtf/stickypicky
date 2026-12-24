@@ -7,7 +7,6 @@ export interface Sticker {
   title: string;
   /** Absolute path for local stickers, https URL for KLIPY ones. */
   preview: string;
-  animated: boolean;
   favorite: boolean;
 }
 

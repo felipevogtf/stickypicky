@@ -4,6 +4,7 @@ import { StickerApi } from '../../core/sticker-api';
 
 export const KLIPY_DEBOUNCE_MS = 400;
 export const KLIPY_CACHE_LIMIT = 50;
+export const KLIPY_CACHE_TTL_MS = 60 * 60 * 1000;
 
 /** Fewer than two characters means trending. */
 export function klipyQuery(raw: string): string {
@@ -11,7 +12,7 @@ export function klipyQuery(raw: string): string {
   return query.length < 2 ? '' : query;
 }
 
-type Cached = StickerPage & { pages: number };
+type Cached = StickerPage & { pages: number; at: number };
 
 /**
  * KLIPY results, in the order KLIPY gives them. The session cache holds data only and saves calls:
@@ -23,8 +24,9 @@ export class KlipyFeed {
   private readonly cache = new Map<string, Cached>();
   private timer?: ReturnType<typeof setTimeout>;
   private wanted: string | null = null;
-  /** Changes with every new query, so late answers are not applied. */
-  private generation = 0;
+  private readonly inFlight = new Set<string>();
+  /** Changes on reset, so answers from before it are dropped. */
+  private epoch = 0;
 
   readonly items = signal<Sticker[]>([]);
   readonly hasNext = signal(false);
@@ -34,23 +36,30 @@ export class KlipyFeed {
 
   search(raw: string): void {
     const query = klipyQuery(raw);
-    if (query === this.wanted && !this.error()) return;
+    const cached = this.cache.get(query);
+    const expired = !!cached && !this.isFresh(cached);
+    if (query === this.wanted && !this.error() && !expired) return;
     this.wanted = query;
-    this.generation++;
     clearTimeout(this.timer);
     this.error.set(null);
 
-    const cached = this.cache.get(query);
-    if (cached) {
+    if (cached && !expired) {
       this.remember(query, cached);
       this.show(query, cached);
       return;
     }
+    this.cache.delete(query);
     this.items.set([]);
     this.hasNext.set(false);
     this.shownQuery.set(null);
     this.loading.set(true);
-    this.timer = setTimeout(() => this.fetch(query, 1), query ? KLIPY_DEBOUNCE_MS : 0);
+    this.timer = setTimeout(
+      () => {
+        // An earlier request for this query may have answered during the debounce.
+        if (!this.cache.has(query)) void this.fetch(query, 1);
+      },
+      query ? KLIPY_DEBOUNCE_MS : 0,
+    );
   }
 
   loadMore(): void {
@@ -71,7 +80,8 @@ export class KlipyFeed {
   }
 
   reset(): void {
-    this.generation++;
+    this.epoch++;
+    this.inFlight.clear();
     clearTimeout(this.timer);
     this.cache.clear();
     this.wanted = null;
@@ -89,24 +99,41 @@ export class KlipyFeed {
   }
 
   private async fetch(query: string, page: number): Promise<void> {
-    const generation = this.generation;
+    const request = `${page}:${query}`;
+    // Already asked: that answer is applied when it arrives.
+    if (this.inFlight.has(request)) return;
+    this.inFlight.add(request);
+    const epoch = this.epoch;
     try {
       const result = await this.api.searchKlipy(query, page);
-      const previous = page > 1 ? (this.cache.get(query)?.items ?? []) : [];
+      if (epoch !== this.epoch) return;
+      const previous = this.cache.get(query);
+      if (page > 1 && previous?.pages !== page - 1) {
+        if (query === this.wanted) this.loading.set(false);
+        return;
+      }
+      const before = page > 1 ? previous : undefined;
       const entry = {
-        items: [...previous, ...result.items],
+        items: [...(before?.items ?? []), ...result.items],
         hasNext: result.hasNext,
         pages: page,
+        at: before?.at ?? Date.now(),
       };
-      // Cached even when stale: the call was already spent.
+      // Cached even when no longer wanted: the call was already spent.
       this.remember(query, entry);
-      if (generation === this.generation) this.show(query, entry);
+      if (query === this.wanted) this.show(query, entry);
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (epoch !== this.epoch || query !== this.wanted) return;
       this.error.set(error as AppError);
       this.shownQuery.set(query);
       this.loading.set(false);
+    } finally {
+      if (epoch === this.epoch) this.inFlight.delete(request);
     }
+  }
+
+  private isFresh(entry: Cached): boolean {
+    return Date.now() - entry.at < KLIPY_CACHE_TTL_MS;
   }
 
   private show(query: string, entry: Cached): void {

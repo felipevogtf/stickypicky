@@ -1,10 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { StickerPage } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
-import { KLIPY_CACHE_LIMIT, KLIPY_DEBOUNCE_MS, KlipyFeed, klipyQuery } from './klipy-feed';
+import {
+  KLIPY_CACHE_LIMIT,
+  KLIPY_CACHE_TTL_MS,
+  KLIPY_DEBOUNCE_MS,
+  KlipyFeed,
+  klipyQuery,
+} from './klipy-feed';
 
 const page = (id: string, hasNext = false): StickerPage => ({
-  items: [{ source: 'klipy', id, title: id, preview: id, animated: false, favorite: false }],
+  items: [{ source: 'klipy', id, title: id, preview: id, favorite: false }],
   hasNext,
 });
 
@@ -74,6 +80,33 @@ describe('KlipyFeed', () => {
     feed.search('q0');
     await wait();
     expect(searchKlipy).toHaveBeenCalledTimes(KLIPY_CACHE_LIMIT + 2);
+  });
+
+  it('asks for a pending page only once and appends it once', async () => {
+    searchKlipy.mockImplementation(async (query, number) => page(`${query}${number}`, true));
+    feed.search('');
+    await wait();
+    let answer!: (value: StickerPage) => void;
+    searchKlipy.mockImplementationOnce(() => new Promise((done) => (answer = done)));
+    feed.loadMore();
+    feed.search('cat');
+    await wait();
+    feed.search('');
+    feed.loadMore();
+    answer(page('2'));
+    await wait();
+    expect(ids()).toEqual(['1', '2']);
+    expect(searchKlipy).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks again once an entry is an hour old', async () => {
+    feed.search('');
+    await wait();
+    await vi.advanceTimersByTimeAsync(KLIPY_CACHE_TTL_MS);
+    feed.search('');
+    await wait();
+    expect(searchKlipy).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(['1']);
   });
 
   it('retries after an error', async () => {

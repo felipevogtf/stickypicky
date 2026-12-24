@@ -11,6 +11,7 @@
       autocomplete="off"
       spellcheck="false"
       aria-autocomplete="list"
+      aria-haspopup="listbox"
       aria-expanded="true"
       [attr.aria-controls]="gridId"
       [attr.aria-activedescendant]="activeId()"
@@ -76,6 +77,7 @@
     <app-sticker-grid
       [sections]="sections()"
       [active]="active()"
+      [listKey]="listKey()"
       (chosen)="use($event, 'paste'); focusSearch()"
       (favoriteToggled)="toggleFavorite($event)"
     />
@@ -83,15 +85,17 @@
       <div class="status">
         <p>{{ state.text }}</p>
         @if (state.action; as action) {
-          <button type="button" class="primary" (click)="action.run()">{{ action.label }}</button>
+          <button type="button" class="primary" (click)="focusSearch(); action.run()">
+            {{ action.label }}
+          </button>
         }
       </div>
     }
   }
 </div>
 
-@if (notice()) {
-  <p class="notice" aria-hidden="true">{{ notice() }}</p>
+@if (preparing() || notice()) {
+  <p class="notice" aria-hidden="true">{{ preparing() ? 'Preparando…' : notice() }}</p>
 }
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 

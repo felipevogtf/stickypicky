@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { ERROR_MESSAGES } from '../../core/app-error';
+import { errorText } from '../../core/app-error';
 import { AppError, Favorites, Sticker, UseMode } from '../../core/models';
 import { SettingsStore } from '../../core/settings-store';
 import { StickerApi } from '../../core/sticker-api';
@@ -30,6 +30,16 @@ interface Status {
 }
 
 const NOTICE_MS = 6000;
+export const PREPARING_MS = 300;
+
+/** Same folding as the local search in Rust: no accents, no case. */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+function matches(sticker: Sticker, words: string[]): boolean {
+  const subfolder = sticker.id.slice(0, Math.max(sticker.id.lastIndexOf('/'), 0));
+  const text = fold(`${sticker.title} ${subfolder}`);
+  return words.every((word) => text.includes(word));
+}
 
 @Component({
   selector: 'app-picker',
@@ -64,7 +74,9 @@ export class Picker {
   private readonly favorites = signal<Favorites | null>(null);
   private noticeTimer?: ReturnType<typeof setTimeout>;
   private favoritesRequest = 0;
-  private busy = false;
+  private useRequest = 0;
+  private preparingTimer?: ReturnType<typeof setTimeout>;
+  protected readonly preparing = signal(false);
 
   protected readonly placeholder = computed(
     () => this.tabs.find((tab) => tab.id === this.tab())!.placeholder,
@@ -129,7 +141,11 @@ export class Picker {
     }
   });
 
+  /** A new list starts again from the first rendered page. */
+  protected readonly listKey = computed(() => `${this.tab()}|${this.query()}`);
+
   protected readonly announcement = computed(() => {
+    if (this.preparing()) return 'Preparando…';
     if (this.notice()) return this.notice();
     if (this.loading()) return '';
     const status = this.status();
@@ -160,8 +176,8 @@ export class Picker {
 
     afterNextRender(() => this.focusSearch());
     const unlisten = this.api.onPanelShown(() => {
-      this.focusSearch();
       this.selected.set(-1);
+      this.stopPreparing();
       this.grid()?.retryImages();
       void this.store.load();
       this.refresh();
@@ -232,6 +248,9 @@ export class Picker {
       event.preventDefault();
       const sticker = this.stickers()[active];
       if (sticker && !event.repeat) void this.toggleFavorite(sticker);
+    } else if ((event.key === 'Home' || event.key === 'End') && active >= 0) {
+      event.preventDefault();
+      this.selected.set(event.key === 'Home' ? 0 : this.stickers().length - 1);
     } else if (event.key.startsWith('Arrow')) {
       const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
       const modified = event.ctrlKey || event.shiftKey || event.altKey || event.metaKey;
@@ -247,21 +266,30 @@ export class Picker {
   protected onScroll(event: Event): void {
     const area = event.target as HTMLElement;
     const nearEnd = area.scrollHeight - area.scrollTop - area.clientHeight < 200;
-    if (nearEnd && this.tab() === 'explore') this.feed.loadMore();
+    if (!nearEnd) return;
+    this.grid()?.showMore();
+    if (this.tab() === 'explore') this.feed.loadMore();
   }
 
+  /** A newer choice replaces the pending one, so only the latest call may change the state. */
   protected async use(sticker: Sticker, mode: UseMode): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+    const request = ++this.useRequest;
     this.notice.set('');
+    this.stopPreparing();
+    this.preparingTimer = setTimeout(() => this.preparing.set(true), PREPARING_MS);
     try {
       await this.api.useSticker(sticker.source, sticker.id, mode);
-      if (mode === 'copy') this.showNotice('Copiado');
+      if (request === this.useRequest && mode === 'copy') this.showNotice('Copiado');
     } catch (error) {
-      this.report(error);
+      if (request === this.useRequest) this.report(error);
     } finally {
-      this.busy = false;
+      if (request === this.useRequest) this.stopPreparing();
     }
+  }
+
+  private stopPreparing(): void {
+    clearTimeout(this.preparingTimer);
+    this.preparing.set(false);
   }
 
   protected async toggleFavorite(sticker: Sticker): Promise<void> {
@@ -318,9 +346,9 @@ export class Picker {
   private favoriteSections(): Section[] {
     const all = this.favorites();
     if (!all) return [];
-    const needle = this.query().trim().toLowerCase();
+    const words = fold(this.query()).split(/\s+/).filter(Boolean);
     // Only local favorites are filtered: KLIPY forbids filtering its results.
-    const local = all.local.filter((sticker) => sticker.title.toLowerCase().includes(needle));
+    const local = all.local.filter((sticker) => matches(sticker, words));
     const sections: Section[] = [];
     if (local.length) sections.push({ key: 'local', heading: 'Míos', items: local });
     if (all.klipy.length || all.klipyError) {
@@ -329,7 +357,7 @@ export class Picker {
         heading: 'KLIPY',
         klipy: true,
         items: all.klipy,
-        message: all.klipyError ? ERROR_MESSAGES[all.klipyError.code] : undefined,
+        message: all.klipyError ? errorText(all.klipyError) : undefined,
       });
     }
     return sections;
@@ -343,8 +371,7 @@ export class Picker {
     if (!this.folder())
       return { text: 'Elige la carpeta donde guardas tus stickers.', action: choose };
     const error = this.local.error();
-    if (error?.code === 'folderMissing')
-      return { text: ERROR_MESSAGES[error.code], action: choose };
+    if (error?.code === 'folderMissing') return { text: errorText(error), action: choose };
     if (error) return this.failure(error, () => this.refresh());
     if (this.local.items().length) return null;
     return this.local.shownQuery()
@@ -365,18 +392,18 @@ export class Picker {
     }
     const error = this.feed.error();
     if (error?.code === 'noKey' || error?.code === 'invalidKey') {
-      return { text: ERROR_MESSAGES[error.code], action: toSettings };
+      return { text: errorText(error), action: toSettings };
     }
     if (error) return this.failure(error, () => this.feed.retry());
     return this.feed.items().length || this.feed.loading() ? null : { text: 'Sin resultados.' };
   }
 
   private failure(error: AppError, retry: () => void): Status {
-    return { text: ERROR_MESSAGES[error.code], action: { label: 'Reintentar', run: retry } };
+    return { text: errorText(error), action: { label: 'Reintentar', run: retry } };
   }
 
   private report(error: unknown): void {
-    this.showNotice(ERROR_MESSAGES[(error as AppError).code] ?? ERROR_MESSAGES.unexpected);
+    this.showNotice(errorText(error as AppError));
   }
 
   private showNotice(text: string): void {

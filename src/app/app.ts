@@ -33,10 +33,11 @@ export class App {
     void inject(SettingsStore).load();
     const api = inject(StickerApi);
     // Every opening starts on the stickers; the tray sends `open-settings` right after showing.
-    void api.onPanelShown(() => this.inSettings.set(false));
+    void api.onPanelShown(() => this.closeSettings());
     void api.onOpenSettings(() => this.inSettings.set(true));
   }
 
+  /** Focus waits for the render: a hidden picker cannot take it. */
   protected closeSettings(): void {
     this.inSettings.set(false);
     afterNextRender(() => this.picker().focusSearch(), { injector: this.injector });

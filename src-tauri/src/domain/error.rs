@@ -19,7 +19,7 @@ pub enum AppError {
     CopiedOnly,
     #[error("Otra aplicación ya usa ese atajo.")]
     ShortcutTaken,
-    #[error("Ese atajo no es válido. Usa Ctrl, Alt o Win junto con otra tecla.")]
+    #[error("Ese atajo no es válido. Agrega Win, Alt o Shift, como Ctrl + Shift + S.")]
     InvalidShortcut,
     #[error("{0}")]
     Unexpected(&'static str),

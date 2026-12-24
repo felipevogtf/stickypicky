@@ -19,12 +19,13 @@ pub fn plugin(on_press: impl Fn(&AppHandle) + Send + Sync + 'static) -> TauriPlu
         .build()
 }
 
-/// Shift alone is not enough: it would steal ordinary typing from every app.
+/// Shift alone would steal ordinary typing from every app, and Ctrl alone its usual shortcuts:
+/// Ctrl + V as ours would break pasting everywhere, including the paste we send.
 fn parse(text: &str) -> Result<Shortcut, AppError> {
     let shortcut: Shortcut = text.parse().map_err(|_| AppError::InvalidShortcut)?;
-    if shortcut
-        .mods
-        .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
+    let mods = shortcut.mods;
+    if mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
+        && mods != Modifiers::CONTROL
     {
         Ok(shortcut)
     } else {
@@ -62,10 +63,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepts_the_default_and_rejects_shortcuts_that_would_steal_typing() {
-        assert!(parse(DEFAULT).is_ok());
-        assert!(parse("Ctrl+Alt+KeyS").is_ok());
-        for text in ["A", "Shift+A", "Super+Shift", "nonsense", ""] {
+    fn accepts_the_default_and_rejects_shortcuts_that_would_steal_typing_or_pasting() {
+        for text in [
+            DEFAULT,
+            "Ctrl+Alt+KeyS",
+            "Ctrl+Shift+KeyV",
+            "Ctrl+Super+KeyS",
+            "Alt+KeyS",
+            "Super+Period",
+        ] {
+            assert!(parse(text).is_ok(), "{text}");
+        }
+        for text in [
+            "A",
+            "Shift+A",
+            "Ctrl+KeyV",
+            "Control+KeyS",
+            "CmdOrCtrl+KeyC",
+            "Super+Shift",
+            "nonsense",
+            "",
+        ] {
             assert_eq!(parse(text), Err(AppError::InvalidShortcut), "{text}");
         }
     }
