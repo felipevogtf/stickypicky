@@ -124,3 +124,8 @@ kbd {
     transition: none !important;
   }
 }
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}

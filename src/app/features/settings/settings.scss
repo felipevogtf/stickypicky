@@ -47,6 +47,10 @@ section {
   align-items: center;
   gap: 8px;
   min-height: 32px;
+
+  + .line {
+    margin-block-start: 8px;
+  }
 }
 
 .path {
