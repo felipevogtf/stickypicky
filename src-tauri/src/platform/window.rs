@@ -15,7 +15,7 @@ pub const PANEL: &str = "panel";
 /// Keep in step with `tauri.conf.json`.
 const SIZE: LogicalSize<f64> = LogicalSize {
     width: 420.0,
-    height: 640.0,
+    height: 440.0,
 };
 
 /// Physical pixels.
@@ -27,7 +27,7 @@ struct Area {
     height: i32,
 }
 
-/// The panel shrinks on a screen too low for it: its last row and its footer must stay reachable.
+/// The panel shrinks on a screen too low for it: its last row must stay reachable.
 fn fit(area: Area, scale: f64) -> LogicalSize<f64> {
     LogicalSize {
         height: SIZE.height.min(f64::from(area.height) / scale),
@@ -174,8 +174,11 @@ mod tests {
     #[test]
     fn shrinks_only_when_the_screen_is_too_low() {
         assert_eq!(fit(SECOND_MONITOR, 1.0), SIZE);
-        // 1080p with a taskbar, at 175 %.
-        assert!((fit(SECOND_MONITOR, 1.75).height - 1040.0 / 1.75).abs() < 0.01);
+        let low = Area {
+            height: 600,
+            ..SECOND_MONITOR
+        };
+        assert!((fit(low, 1.5).height - 400.0).abs() < 0.01);
     }
 
     #[test]

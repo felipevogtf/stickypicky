@@ -130,10 +130,12 @@ export class Picker {
   private preparingTimer?: ReturnType<typeof setTimeout>;
   protected readonly preparing = signal(false);
 
-  protected readonly placeholder = computed(
-    () => this.tabs.find((tab) => tab.id === this.tab())!.placeholder,
-  );
   private readonly folder = computed(() => this.store.settings()?.folder);
+  protected readonly placeholder = computed(() =>
+    this.tab() === 'home' && !this.folder()
+      ? 'Buscar en KLIPY'
+      : this.tabs.find((tab) => tab.id === this.tab())!.placeholder,
+  );
   private readonly hasKey = computed(() => this.store.settings()?.hasKlipyKey);
 
   protected readonly sections = computed<Section[]>(() => {
@@ -495,23 +497,29 @@ export class Picker {
 
   private homeSections(): Section[] {
     if (!this.store.settings()) return [];
-    const folder = this.folder();
-    const loading = !!folder && this.local.shownQuery() === null;
-    const mine = this.homeSection(
+    // Without a folder there is nothing of theirs to show: the Míos tab asks for it.
+    const mine = this.folder() ? [this.mineHomeSection()] : [];
+    const stickers = this.klipyHomeSection(this.homeStickers, 'klipy', 'Stickers', 'stickers');
+    // A missing or rejected key is asked for once, under Stickers.
+    if (!this.hasKey() || isKeyError(this.homeStickers.error())) return [...mine, stickers];
+    const gifs = this.klipyHomeSection(this.homeGifs, 'klipyGif', 'GIF', 'gifs');
+    // Next to Stickers is enough: the attribution covers the whole view.
+    return [...mine, stickers, { ...gifs, klipy: false }];
+  }
+
+  private mineHomeSection(): Section {
+    const loading = this.local.shownQuery() === null;
+    return this.homeSection(
       {
         key: 'local',
         heading: 'Míos',
-        items: folder ? this.local.items().slice(0, HOME_SIZE) : [],
+        items: this.local.items().slice(0, HOME_SIZE),
         loading,
-        pending: !!folder && this.localPending(),
+        pending: this.localPending(),
       },
       loading ? null : this.mineStatus(),
       'mine',
     );
-    const stickers = this.klipyHomeSection(this.homeStickers, 'klipy', 'Stickers', 'stickers');
-    // A missing or rejected key is asked for once, under Stickers.
-    if (!this.hasKey() || isKeyError(this.homeStickers.error())) return [mine, stickers];
-    return [mine, stickers, this.klipyHomeSection(this.homeGifs, 'klipyGif', 'GIF', 'gifs')];
   }
 
   private klipyHomeSection(feed: KlipyFeed, key: KlipySource, heading: string, tab: Tab): Section {

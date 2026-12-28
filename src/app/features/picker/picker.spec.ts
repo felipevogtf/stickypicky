@@ -395,20 +395,31 @@ describe('Picker', () => {
   it('returns focus to the search box when a status button disappears', async () => {
     document.body.append(fixture.nativeElement);
     api.chooseFolder.mockResolvedValue(settings);
-    for (const [tab, selector] of [
-      ['home', '.message button'],
-      ['mine', '.status button'],
-    ]) {
-      await openTab(tab);
-      TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
-      await settle();
-      const button = find<HTMLButtonElement>(selector)!;
-      button.focus();
-      button.click();
-      await settle();
-      expect(document.activeElement).toBe(input);
-    }
+    await openTab('mine');
+    TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
+    await settle();
+    const button = find<HTMLButtonElement>('.status button')!;
+    button.focus();
+    button.click();
+    await settle();
+    expect(document.activeElement).toBe(input);
     fixture.nativeElement.remove();
+  });
+
+  it('leaves the own stickers out of home until there is a folder', async () => {
+    klipy(['s'], ['g']);
+    TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
+    type('cat');
+    await settle();
+    const headings = Array.from(fixture.nativeElement.querySelectorAll('h2'), (h) =>
+      (h as HTMLElement).textContent!.trim(),
+    );
+    expect(headings).toEqual(['Stickers', 'GIF']);
+    expect(find('.message button')).toBeNull();
+    expect(input.placeholder).toBe('Buscar en KLIPY');
+    press('Enter');
+    await settle();
+    expect(api.useSticker.mock.lastCall!.slice(0, 2)).toEqual(['klipy', 's']);
   });
 
   it('lets a newer choice replace a slow one, showing that it is preparing', async () => {
