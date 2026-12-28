@@ -11,7 +11,7 @@ struct Favorite {
     id: String,
 }
 
-/// Identifiers only (KLIPY forbids keeping its content), newest first.
+/// Identifiers only (KLIPY and GIPHY forbid keeping their content), newest first.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct FavoriteList(Vec<Favorite>);
 

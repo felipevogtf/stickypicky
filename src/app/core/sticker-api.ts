@@ -6,7 +6,8 @@ import { Backend } from './backend';
 import { devBackend } from './dev-backend';
 import {
   Favorites,
-  KlipySource,
+  OnlineSource,
+  Provider,
   Settings,
   Sticker,
   StickerPage,
@@ -28,8 +29,8 @@ export class StickerApi {
   listLocal(query: string) {
     return this.call<Sticker[]>('list_local', { query });
   }
-  searchKlipy(source: KlipySource, query: string, page: number, perPage: number) {
-    return this.call<StickerPage>('search_klipy', { source, query, page, perPage });
+  searchOnline(source: OnlineSource, query: string, page: number, perPage: number) {
+    return this.call<StickerPage>('search_online', { source, query, page, perPage });
   }
   listFavorites() {
     return this.call<Favorites>('list_favorites');
@@ -52,8 +53,12 @@ export class StickerApi {
   setAutostart(enabled: boolean) {
     return this.call<Settings>('set_autostart', { enabled });
   }
-  setKlipyKey(key: string) {
-    return this.call<Settings>('set_klipy_key', { key });
+  /** An empty key deletes it. */
+  setKey(provider: Provider, key: string) {
+    return this.call<Settings>('set_key', { provider, key });
+  }
+  setProvider(provider: Provider) {
+    return this.call<Settings>('set_provider', { provider });
   }
   hidePanel() {
     return this.call<void>('hide_panel');

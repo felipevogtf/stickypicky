@@ -1,13 +1,13 @@
 import { inject, signal } from '@angular/core';
-import { AppError, KlipySource, Sticker, StickerPage } from '../../core/models';
+import { AppError, OnlineSource, Sticker, StickerPage } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
 
-export const KLIPY_DEBOUNCE_MS = 400;
-export const KLIPY_CACHE_LIMIT = 50;
-export const KLIPY_CACHE_TTL_MS = 60 * 60 * 1000;
+export const ONLINE_DEBOUNCE_MS = 400;
+export const ONLINE_CACHE_LIMIT = 50;
+export const ONLINE_CACHE_TTL_MS = 60 * 60 * 1000;
 
 /** Fewer than two characters means trending. */
-export function klipyQuery(raw: string): string {
+export function onlineQuery(raw: string): string {
   const query = raw.trim();
   return query.length < 2 ? '' : query;
 }
@@ -15,11 +15,11 @@ export function klipyQuery(raw: string): string {
 type Cached = StickerPage & { pages: number; at: number };
 
 /**
- * KLIPY results, in the order KLIPY gives them. The session cache holds data only and saves calls:
- * the test key allows 100 per hour. One per view, each with its own cache; create it in an
- * injection context.
+ * Results of one online source, in the order it gives them. The session cache holds data only and
+ * saves calls: KLIPY's test key allows 100 per hour. GIPHY forbids caching, so the picker resets its
+ * feeds on every opening. One per view, each with its own cache; create it in an injection context.
  */
-export class KlipyFeed {
+export class OnlineFeed {
   private readonly api = inject(StickerApi);
   private readonly cache = new Map<string, Cached>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -35,12 +35,12 @@ export class KlipyFeed {
   readonly shownQuery = signal<string | null>(null);
 
   constructor(
-    readonly source: KlipySource,
+    readonly source: OnlineSource,
     private readonly perPage: number,
   ) {}
 
   search(raw: string): void {
-    const query = klipyQuery(raw);
+    const query = onlineQuery(raw);
     const cached = this.cache.get(query);
     const expired = !!cached && !this.isFresh(cached);
     if (query === this.wanted && !this.error() && !expired) return;
@@ -63,7 +63,7 @@ export class KlipyFeed {
         // An earlier request for this query may have answered during the debounce.
         if (!this.cache.has(query)) void this.fetch(query, 1);
       },
-      query ? KLIPY_DEBOUNCE_MS : 0,
+      query ? ONLINE_DEBOUNCE_MS : 0,
     );
   }
 
@@ -110,7 +110,7 @@ export class KlipyFeed {
     this.inFlight.add(request);
     const epoch = this.epoch;
     try {
-      const result = await this.api.searchKlipy(this.source, query, page, this.perPage);
+      const result = await this.api.searchOnline(this.source, query, page, this.perPage);
       if (epoch !== this.epoch) return;
       const previous = this.cache.get(query);
       if (page > 1 && previous?.pages !== page - 1) {
@@ -138,7 +138,7 @@ export class KlipyFeed {
   }
 
   private isFresh(entry: Cached): boolean {
-    return Date.now() - entry.at < KLIPY_CACHE_TTL_MS;
+    return Date.now() - entry.at < ONLINE_CACHE_TTL_MS;
   }
 
   private show(query: string, entry: Cached): void {
@@ -151,6 +151,6 @@ export class KlipyFeed {
   private remember(query: string, entry: Cached): void {
     this.cache.delete(query);
     this.cache.set(query, entry);
-    if (this.cache.size > KLIPY_CACHE_LIMIT) this.cache.delete(this.cache.keys().next().value!);
+    if (this.cache.size > ONLINE_CACHE_LIMIT) this.cache.delete(this.cache.keys().next().value!);
   }
 }

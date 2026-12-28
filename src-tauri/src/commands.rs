@@ -9,12 +9,14 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::domain::{
-    AppError, Favorites, ResolvedSticker, Settings, Sticker, StickerPage, StickerSource, UseMode,
+    provider_in_use, AppError, Favorites, OnlineFavorites, Provider, ResolvedSticker, Settings,
+    Sticker, StickerPage, StickerSource, UseMode,
 };
 use crate::platform::focus::{self, FocusTarget};
 use crate::platform::{clipboard, hotkey, paste, tray, window};
-use crate::providers::klipy::{Catalog, Klipy};
-use crate::providers::{local, still};
+use crate::providers::giphy::Giphy;
+use crate::providers::klipy::Klipy;
+use crate::providers::{local, still, temp};
 use crate::storage::favorites::{self, FavoriteList};
 use crate::storage::settings::{self, Saved};
 use crate::storage::{credentials, JsonStore};
@@ -36,6 +38,7 @@ pub struct Library {
     settings: Mutex<JsonStore<Saved>>,
     favorites: Mutex<JsonStore<FavoriteList>>,
     klipy: Klipy,
+    giphy: Giphy,
 }
 
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -43,11 +46,14 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Library {
+    /// `temp` belongs to the app: it is emptied here.
     pub fn open(config: &Path, temp: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
+        temp::clear(&temp);
         Ok(Self {
             settings: Mutex::new(settings::open(config)),
             favorites: Mutex::new(favorites::open(config)),
-            klipy: Klipy::new(temp)?,
+            klipy: Klipy::new(temp.clone())?,
+            giphy: Giphy::new(temp)?,
         })
     }
 
@@ -93,9 +99,16 @@ async fn blocking<T: Send + 'static>(
         .map_err(|error| unexpected("Algo salió mal.", error))?
 }
 
-fn klipy_key() -> Result<Option<String>, AppError> {
-    credentials::read(credentials::KLIPY_KEY)
-        .map_err(|error| unexpected("No se pudo leer la clave de KLIPY.", error))
+fn key_name(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Klipy => credentials::KLIPY_KEY,
+        Provider::Giphy => credentials::GIPHY_KEY,
+    }
+}
+
+fn saved_key(provider: Provider) -> Result<Option<String>, AppError> {
+    credentials::read(key_name(provider))
+        .map_err(|error| unexpected("No se pudo leer la clave guardada.", error))
 }
 
 async fn resolve_sticker(
@@ -104,9 +117,13 @@ async fn resolve_sticker(
     id: String,
 ) -> Result<ResolvedSticker, AppError> {
     let library = app.state::<Library>();
-    if let Some(catalog) = Catalog::of(source) {
-        let key = klipy_key()?;
-        return library.klipy.resolve(key.as_deref(), catalog, &id).await;
+    if let Some((provider, catalog)) = source.online() {
+        let key = saved_key(provider)?;
+        let key = key.as_deref();
+        return match provider {
+            Provider::Klipy => library.klipy.resolve(key, catalog, &id).await,
+            Provider::Giphy => library.giphy.resolve(key, catalog, &id).await,
+        };
     }
     let app = app.clone();
     blocking(move || {
@@ -225,42 +242,56 @@ pub async fn list_local(app: AppHandle, query: String) -> Result<Vec<Sticker>, A
 }
 
 #[tauri::command]
-pub async fn search_klipy(
+pub async fn search_online(
     library: State<'_, Library>,
     source: StickerSource,
     query: String,
     page: u32,
     per_page: u32,
 ) -> Result<StickerPage, AppError> {
-    let catalog = Catalog::of(source).ok_or(AppError::Unexpected("Eso no es de KLIPY."))?;
-    let key = klipy_key()?.ok_or(AppError::NoKey)?;
-    let mut result = library
-        .klipy
-        .search(&key, catalog, &query, page, per_page)
-        .await?;
+    let (provider, catalog) = source
+        .online()
+        .ok_or(AppError::Unexpected("Eso no se busca en internet."))?;
+    let key = saved_key(provider)?.ok_or(AppError::NoKey(provider))?;
+    let mut result = match provider {
+        Provider::Klipy => {
+            let klipy = &library.klipy;
+            klipy.search(&key, catalog, &query, page, per_page).await
+        }
+        Provider::Giphy => {
+            let giphy = &library.giphy;
+            giphy.search(&key, catalog, &query, page, per_page).await
+        }
+    }?;
     library.favorites().mark(&mut result.items);
     Ok(result)
 }
 
-/// The favorites of one KLIPY catalog, or why they are missing.
-async fn klipy_favorites(app: AppHandle, catalog: Catalog) -> (Vec<Sticker>, Option<AppError>) {
+/// The favorites of an online source, or why they are missing. `None` without any.
+async fn online_favorites(app: AppHandle, source: StickerSource) -> Option<OnlineFavorites> {
+    let (provider, catalog) = source.online()?;
     let library = app.state::<Library>();
     let favorites = library.favorites();
-    let slugs = favorites.ids(catalog.source());
-    if slugs.is_empty() {
-        return (Vec::new(), None);
+    let ids = favorites.ids(source);
+    if ids.is_empty() {
+        return None;
     }
-    let (mut stickers, error) = match klipy_key() {
+    let (mut items, error) = match saved_key(provider) {
         Ok(key) => {
-            library
-                .klipy
-                .favorites(key.as_deref(), catalog, &slugs)
-                .await
+            let key = key.as_deref();
+            match provider {
+                Provider::Klipy => library.klipy.favorites(key, catalog, &ids).await,
+                Provider::Giphy => library.giphy.favorites(key, catalog, &ids).await,
+            }
         }
         Err(error) => (Vec::new(), Some(error)),
     };
-    favorites.mark(&mut stickers);
-    (stickers, error)
+    favorites.mark(&mut items);
+    Some(OnlineFavorites {
+        source,
+        items,
+        error,
+    })
 }
 
 #[tauri::command]
@@ -280,19 +311,15 @@ pub async fn list_favorites(app: AppHandle) -> Result<Favorites, AppError> {
     })
     .await?;
     app.state::<Library>().favorites().mark(&mut local);
-    // Both at once: a slow network is waited for only once.
-    let gifs = tauri::async_runtime::spawn(klipy_favorites(app.clone(), Catalog::Gifs));
-    let (klipy, klipy_error) = klipy_favorites(app, Catalog::Stickers).await;
-    let (klipy_gifs, klipy_gifs_error) = gifs
-        .await
-        .map_err(|error| unexpected("Algo salió mal.", error))?;
-    Ok(Favorites {
-        local,
-        klipy,
-        klipy_gifs,
-        klipy_error,
-        klipy_gifs_error,
-    })
+    // All at once: a slow network is waited for only once.
+    let requests = StickerSource::ONLINE
+        .map(|source| tauri::async_runtime::spawn(online_favorites(app.clone(), source)));
+    let mut online = Vec::new();
+    for request in requests {
+        let answer = request.await;
+        online.extend(answer.map_err(|error| unexpected("Algo salió mal.", error))?);
+    }
+    Ok(Favorites { local, online })
 }
 
 #[tauri::command]
@@ -317,13 +344,21 @@ fn autostart_enabled(app: &AppHandle) -> bool {
 #[tauri::command]
 pub fn get_settings(app: AppHandle) -> Settings {
     let library = app.state::<Library>();
-    let folder = lock(&library.settings).get().folder.clone();
+    let Saved {
+        folder,
+        provider: chosen,
+        ..
+    } = lock(&library.settings).get().clone();
+    let has_key = |provider| saved_key(provider).is_ok_and(|key| key.is_some());
+    let (has_klipy_key, has_giphy_key) = (has_key(Provider::Klipy), has_key(Provider::Giphy));
     Settings {
         shortcut: library.shortcut(),
         shortcut_error: lock(&app.state::<AppState>().shortcut_error).clone(),
         folder,
         autostart: autostart_enabled(&app),
-        has_klipy_key: klipy_key().is_ok_and(|key| key.is_some()),
+        has_klipy_key,
+        has_giphy_key,
+        provider: provider_in_use(chosen, has_klipy_key, has_giphy_key),
     }
 }
 
@@ -398,11 +433,23 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<Settings, AppError
     Ok(get_settings(app))
 }
 
+/// An empty key deletes the saved one.
 #[tauri::command]
-pub fn set_klipy_key(app: AppHandle, key: String) -> Result<Settings, AppError> {
-    credentials::save(credentials::KLIPY_KEY, &key)
-        .map_err(|error| unexpected("No se pudo guardar la clave de KLIPY.", error))?;
-    app.state::<Library>().klipy.forget();
+pub fn set_key(app: AppHandle, provider: Provider, key: String) -> Result<Settings, AppError> {
+    credentials::save(key_name(provider), &key)
+        .map_err(|error| unexpected("No se pudo guardar la clave.", error))?;
+    let library = app.state::<Library>();
+    match provider {
+        Provider::Klipy => library.klipy.forget(),
+        Provider::Giphy => library.giphy.forget(),
+    }
+    Ok(get_settings(app.clone()))
+}
+
+#[tauri::command]
+pub fn set_provider(app: AppHandle, provider: Provider) -> Result<Settings, AppError> {
+    app.state::<Library>()
+        .save_settings(|saved| saved.provider = provider)?;
     Ok(get_settings(app.clone()))
 }
 

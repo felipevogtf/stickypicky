@@ -4,8 +4,8 @@
     @if (section.heading) {
       <div class="heading">
         <h2>{{ section.heading }}</h2>
-        @if (section.klipy) {
-          <span class="attribution">Con tecnología de KLIPY</span>
+        @if (section.attribution) {
+          <span class="attribution">{{ section.attribution }}</span>
         }
         @if (section.more) {
           <button
@@ -37,10 +37,14 @@
     @if (section.cells.length) {
       <div
         class="cells"
-        [class.gifs]="section.key === 'klipyGif'"
+        [class.gifs]="section.key.endsWith('Gif')"
         role="group"
         [id]="sectionId(section.key)"
-        [attr.aria-label]="section.heading ?? null"
+        [attr.aria-label]="
+          section.heading
+            ? section.heading + (section.attribution ? ', ' + section.attribution : '')
+            : null
+        "
         [style.--columns]="section.columns"
       >
         @for (cell of section.cells; track cell.key) {

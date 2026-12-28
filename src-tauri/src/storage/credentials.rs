@@ -1,4 +1,4 @@
-//! The KLIPY key, kept in the Windows Credential Manager. Never log what is stored here.
+//! The KLIPY and GIPHY keys, kept in the Windows Credential Manager. Never log what is stored here.
 
 use windows::core::{Result, HSTRING, PWSTR};
 use windows::Win32::Foundation::ERROR_NOT_FOUND;
@@ -8,6 +8,7 @@ use windows::Win32::Security::Credentials::{
 };
 
 pub const KLIPY_KEY: &str = "Pegatina/KLIPY";
+pub const GIPHY_KEY: &str = "Pegatina/GIPHY";
 
 pub fn read(target: &str) -> Result<Option<String>> {
     let mut credential = std::ptr::null_mut::<CREDENTIALW>();

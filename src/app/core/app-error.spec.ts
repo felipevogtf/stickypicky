@@ -19,5 +19,9 @@ describe('toAppError', () => {
     expect(errorText({ code: 'unexpected', message: 'Muy grande.' })).toBe('Muy grande.');
     expect(errorText({ code: 'offline', message: 'x' })).toBe('No hay conexión.');
     expect(errorText(toAppError(new Error('boom')))).toBe('Algo salió mal.');
+    // Only the backend knows which provider failed.
+    expect(errorText({ code: 'noKey', message: 'Falta tu clave de GIPHY.' })).toBe(
+      'Falta tu clave de GIPHY.',
+    );
   });
 });

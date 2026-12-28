@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "type": "gif",
+      "id": "zeta1",
+      "title": "Zeta GIF",
+      "images": {
+        "original": { "url": "https://media1.giphy.com/media/zeta1/giphy.gif?cid=a&ct=g", "webp": "https://media1.giphy.com/media/zeta1/giphy.webp?cid=a" },
+        "downsized": { "url": "https://media1.giphy.com/media/zeta1/giphy-downsized.gif?cid=a&ct=g", "size": "1900000" },
+        "fixed_height_small": { "url": "https://media1.giphy.com/media/zeta1/100.gif?cid=a", "webp": "https://media1.giphy.com/media/zeta1/100.webp?cid=a&ct=g" }
+      }
+    },
+    { "type": "gif", "id": "broken", "title": "No pictures", "images": {} },
+    { "type": "text", "text": "not a sticker" },
+    {
+      "type": "gif",
+      "id": "alpha2",
+      "images": {
+        "original": { "url": "https://media4.giphy.com/media/alpha2/giphy.gif?cid=b" },
+        "downsized": { "url": "" }
+      }
+    }
+  ],
+  "pagination": { "total_count": 100, "count": 4, "offset": 24 },
+  "meta": { "status": 200, "msg": "OK", "response_id": "x" }
+}

@@ -20,7 +20,15 @@ Con una ventana de prueba detrás del panel:
 | 700 ms | 0 | Pega al soltar |
 | 1500 ms | 0 | No pega; el panel sigue abierto y el sticker queda copiado |
 
-## Tiempo de apertura
+## Rendimiento
 
-20 aperturas de la versión final, desde la tecla hasta la ventana visible: mediana de 15,5 ms y máximo de 18 ms. Las 20 tomaron el foco.
-Mide cuándo Windows muestra la ventana, no cuándo termina de dibujarse cada imagen.
+8 aperturas de cada versión, desde la tecla hasta la ventana visible. Las 16 tomaron el foco. Mide cuándo Windows muestra la ventana, no cuándo termina de dibujarse cada imagen.
+
+| | Antes de los GIF (`3b9a752`) | Con Inicio y GIF (`fe2b24d`) |
+|---|---|---|
+| Apertura, mediana y máximo | 11 y 13 ms | 11,1 y 12,7 ms |
+| Abierto, de un núcleo | 0,62 % | 17,3 %, con 16 animados a la vista |
+| Oculto, de un núcleo | 1,1 % | 0,4 % |
+| Oculto, RAM privada | 84 MB | 29 MB |
+
+Medido el 24-12-2026 en un PC de 24 hilos, durante 10 a 15 segundos por estado.

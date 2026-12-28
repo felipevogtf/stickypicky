@@ -1,14 +1,15 @@
+use super::Provider;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 /// What the panel receives when a command fails. Messages are shown to the user.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AppError {
-    #[error("Falta la clave de KLIPY. Agrégala en Ajustes.")]
-    NoKey,
-    #[error("KLIPY rechazó la clave. Revísala en Ajustes.")]
-    InvalidKey,
-    #[error("KLIPY recibió demasiadas búsquedas. Espera un momento.")]
-    RateLimited,
+    #[error("Falta la clave de {0}. Agrégala en Ajustes.")]
+    NoKey(Provider),
+    #[error("{0} rechazó la clave. Revísala en Ajustes.")]
+    InvalidKey(Provider),
+    #[error("{0} recibió demasiadas búsquedas. Espera un momento.")]
+    RateLimited(Provider),
     #[error("No hay conexión a internet.")]
     Offline,
     #[error("No se encontró el sticker.")]
@@ -28,9 +29,9 @@ pub enum AppError {
 impl AppError {
     fn code(&self) -> &'static str {
         match self {
-            Self::NoKey => "noKey",
-            Self::InvalidKey => "invalidKey",
-            Self::RateLimited => "rateLimited",
+            Self::NoKey(_) => "noKey",
+            Self::InvalidKey(_) => "invalidKey",
+            Self::RateLimited(_) => "rateLimited",
             Self::Offline => "offline",
             Self::NotFound => "notFound",
             Self::FolderMissing => "folderMissing",
@@ -61,6 +62,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(AppError::CopiedOnly)?,
             json!({ "code": "copiedOnly", "message": "El sticker quedó copiado. Pégalo con Ctrl + V." })
+        );
+        assert_eq!(
+            serde_json::to_value(AppError::NoKey(Provider::Giphy))?,
+            json!({ "code": "noKey", "message": "Falta la clave de GIPHY. Agrégala en Ajustes." })
         );
         assert_eq!(
             serde_json::to_value(AppError::Unexpected("Algo falló."))?,

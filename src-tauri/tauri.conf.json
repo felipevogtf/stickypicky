@@ -29,7 +29,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https://static.klipy.com https://static1.klipy.com https://static2.klipy.com https://*.giphy.com; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost",
       "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": {
         "enable": true,

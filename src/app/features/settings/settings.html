@@ -55,29 +55,46 @@
       <p class="error" role="alert">{{ errorFor('autostart') }}</p>
     </section>
 
-    <section aria-labelledby="key-title">
-      <h2 id="key-title">Clave de KLIPY</h2>
-      @if (settings.hasKlipyKey) {
-        <div class="line">
-          <span>Guardada</span>
-          <button type="button" class="secondary" (click)="backButton.focus(); deleteKey()">
-            Borrar clave
+    @for (provider of providers; track provider.id) {
+      <section [attr.aria-labelledby]="'key-title-' + provider.id">
+        <h2 [id]="'key-title-' + provider.id">Clave de {{ provider.name }}</h2>
+        @if (settings[provider.saved]) {
+          <div class="line">
+            <span>Guardada</span>
+            <button
+              type="button"
+              class="secondary"
+              [attr.aria-label]="'Borrar clave de ' + provider.name"
+              (click)="backButton.focus(); deleteKey(provider.id)"
+            >
+              Borrar clave
+            </button>
+          </div>
+        }
+        <form class="line" (submit)="saveKey($event, provider.id, key)">
+          <input
+            #key
+            type="password"
+            autocomplete="off"
+            [attr.aria-label]="
+              (settings[provider.saved] ? 'Nueva clave de ' : 'Clave de ') + provider.name
+            "
+            [placeholder]="settings[provider.saved] ? 'Reemplazar clave' : 'Pega tu clave'"
+          />
+          <button
+            type="submit"
+            class="secondary"
+            [attr.aria-label]="'Guardar clave de ' + provider.name"
+          >
+            Guardar
           </button>
-        </div>
-      }
-      <form class="line" (submit)="saveKey($event, key)">
-        <input
-          #key
-          type="password"
-          autocomplete="off"
-          [attr.aria-label]="settings.hasKlipyKey ? 'Nueva clave de KLIPY' : 'Clave de KLIPY'"
-          [placeholder]="settings.hasKlipyKey ? 'Reemplazar clave' : 'Pega tu clave'"
-        />
-        <button type="submit" class="secondary">Guardar</button>
-      </form>
-      <p class="hint">Consíguela en <span class="selectable">partner.klipy.com</span></p>
-      <p class="error" role="alert">{{ errorFor('key') }}</p>
-    </section>
+        </form>
+        <p class="hint">
+          Consíguela en <span class="selectable">{{ provider.site }}</span>
+        </p>
+        <p class="error" role="alert">{{ errorFor(provider.id) }}</p>
+      </section>
+    }
 
     <p class="hint">Enter pega · Ctrl + Enter copia · Ctrl + D favorito · Esc cierra</p>
   </div>

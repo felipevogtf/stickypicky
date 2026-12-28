@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { AppError, Settings } from './models';
+import { AppError, Provider, Settings } from './models';
 import { StickerApi } from './sticker-api';
 
 @Injectable({ providedIn: 'root' })
@@ -8,7 +8,7 @@ export class SettingsStore {
 
   readonly settings = signal<Settings | null>(null);
   readonly error = signal<AppError | null>(null);
-  /** Bumped whenever the KLIPY key is saved or deleted, so cached results get dropped. */
+  /** Bumped whenever a key is saved or deleted, so cached results get dropped. */
   readonly keyVersion = signal(0);
 
   async load(): Promise<void> {
@@ -28,8 +28,12 @@ export class SettingsStore {
     this.apply(await this.api.chooseFolder());
   }
 
-  async setKlipyKey(key: string): Promise<void> {
-    this.apply(await this.api.setKlipyKey(key));
+  async setKey(provider: Provider, key: string): Promise<void> {
+    this.apply(await this.api.setKey(provider, key));
     this.keyVersion.update((version) => version + 1);
+  }
+
+  async setProvider(provider: Provider): Promise<void> {
+    this.apply(await this.api.setProvider(provider));
   }
 }

@@ -57,7 +57,22 @@
 </div>
 
 @if ((tab() === 'stickers' || tab() === 'gifs') && sections().length) {
-  <p class="attribution">Con tecnología de KLIPY</p>
+  <div class="source">
+    @if (bothKeys()) {
+      <div class="providers" role="group" aria-label="Buscador">
+        @for (item of providers; track item.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="item.id === provider()"
+            (click)="chooseProvider(item.id); focusSearch()"
+          >
+            {{ item.name }}
+          </button>
+        }
+      </div>
+    }
+    <p class="attribution">{{ attribution() }}</p>
+  </div>
 }
 
 <div

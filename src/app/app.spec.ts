@@ -9,6 +9,8 @@ const settings: Settings = {
   folder: null,
   autostart: false,
   hasKlipyKey: false,
+  hasGiphyKey: false,
+  provider: 'klipy',
 };
 
 describe('App', () => {

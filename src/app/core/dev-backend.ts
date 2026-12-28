@@ -1,22 +1,45 @@
 import { Backend } from './backend';
-import { AppError, Settings, Sticker, StickerSource } from './models';
+import { AppError, OnlineSource, Provider, Settings, Sticker, StickerSource } from './models';
 
-/** Browser-only fake for `ng serve`. `?state=nokey|offline|empty|nofolder` forces a state. */
+/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state. */
 const state = new URLSearchParams(globalThis.location?.search ?? '').get('state');
-const favorites = new Set(['local:1', 'klipy:2', 'klipyGif:2', 'klipyGif:5']);
+const favorites = new Set([
+  'local:1',
+  'klipy:2',
+  'klipyGif:2',
+  'klipyGif:5',
+  'giphy:3',
+  'giphyGif:4',
+]);
+/** The saved choice; `settings.provider` is the one to use. */
+let chosen: Provider = 'klipy';
 let settings: Settings = {
   shortcut: 'Super+Shift+Period',
   shortcutError: null,
   folder: state === 'nofolder' ? null : 'C:\\Users\\tu\\Pictures\\Stickers',
   autostart: false,
   hasKlipyKey: state !== 'nokey',
+  hasGiphyKey: state !== 'nokey' && state !== 'onekey',
+  provider: 'klipy',
 };
 
-const HUE_SHIFT: Record<StickerSource, number> = { local: 0, klipy: 180, klipyGif: 90 };
+function update(change: Partial<Settings>): Settings {
+  const next = { ...settings, ...change };
+  const has: Record<Provider, boolean> = { klipy: next.hasKlipyKey, giphy: next.hasGiphyKey };
+  const other: Provider = chosen === 'klipy' ? 'giphy' : 'klipy';
+  const provider = has[chosen] ? chosen : has[other] ? other : 'klipy';
+  return (settings = { ...next, provider });
+}
+
+const HUE_SHIFT = { local: 0, klipy: 180, klipyGif: 90 };
 
 function sticker(source: StickerSource, index: number): Sticker {
-  const hue = (index * 47 + HUE_SHIFT[source]) % 360;
-  const gif = source === 'klipyGif';
+  // GIPHY samples stay around magenta, to tell the providers apart at a glance.
+  const hue =
+    source === 'giphy' || source === 'giphyGif'
+      ? 290 + ((index * 13) % 50)
+      : (index * 47 + HUE_SHIFT[source]) % 360;
+  const gif = source.endsWith('Gif');
   const face =
     `<circle cx="48" cy="48" r="44" fill="hsl(${hue} 70% 60%)"/>` +
     `<circle cx="34" cy="40" r="6"/><circle cx="62" cy="40" r="6"/>` +
@@ -47,7 +70,7 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     state === 'empty' || state === 'nofolder'
       ? []
       : many('local', 1, 30).filter((s) => s.title.toLowerCase().includes(String(query))),
-  search_klipy: ({ source, page, perPage }) => {
+  search_online: ({ source, page, perPage }) => {
     if (state === 'offline') fail('offline');
     const size = Number(perPage);
     return {
@@ -58,12 +81,14 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_favorites: () => {
     const of = (source: StickerSource) =>
       many(source, 1, 72).filter((s) => s.favorite && state !== 'empty');
+    const error: AppError | null =
+      state === 'offline' ? { code: 'offline', message: 'offline' } : null;
+    const sources: OnlineSource[] = ['klipy', 'klipyGif', 'giphy', 'giphyGif'];
     return {
       local: of('local'),
-      klipy: state === 'offline' ? [] : of('klipy'),
-      klipyGifs: state === 'offline' ? [] : of('klipyGif'),
-      klipyError: state === 'offline' ? { code: 'offline', message: 'offline' } : null,
-      klipyGifsError: state === 'offline' ? { code: 'offline', message: 'offline' } : null,
+      online: sources
+        .map((source) => ({ source, items: error ? [] : of(source), error }))
+        .filter((list) => list.items.length || list.error),
     };
   },
   set_favorite: ({ source, id, favorite }) => {
@@ -73,10 +98,15 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     if (mode === 'paste') fail('copiedOnly');
   },
   get_settings: () => settings,
-  set_shortcut: ({ shortcut }) => (settings = { ...settings, shortcut: String(shortcut) }),
-  choose_folder: () => (settings = { ...settings, folder: 'C:\\Stickers' }),
-  set_autostart: ({ enabled }) => (settings = { ...settings, autostart: Boolean(enabled) }),
-  set_klipy_key: ({ key }) => (settings = { ...settings, hasKlipyKey: Boolean(key) }),
+  set_shortcut: ({ shortcut }) => update({ shortcut: String(shortcut) }),
+  choose_folder: () => update({ folder: 'C:\\Stickers' }),
+  set_autostart: ({ enabled }) => update({ autostart: Boolean(enabled) }),
+  set_key: ({ provider, key }) =>
+    update(provider === 'giphy' ? { hasGiphyKey: !!key } : { hasKlipyKey: !!key }),
+  set_provider: ({ provider }) => {
+    chosen = provider as Provider;
+    return update({});
+  },
   hide_panel: () => undefined,
 };
 

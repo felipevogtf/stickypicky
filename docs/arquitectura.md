@@ -1,13 +1,13 @@
 # Arquitectura
 
-Tauri 2. Rust hace todo lo del sistema; Angular dibuja el panel. El panel nunca toca el disco, la red de KLIPY ni el portapapeles: pide las cosas por los
+Tauri 2. Rust hace todo lo del sistema; Angular dibuja el panel. El panel nunca toca el disco, la red ni el portapapeles: pide las cosas por los
 comandos de `src-tauri/src/commands.rs`.
 
 | Carpeta | Responsabilidad | No puede usar |
 |---|---|---|
 | `src-tauri/src/domain` | Tipos, errores y reglas de pegado | Tauri, Windows, red, disco |
-| `src-tauri/src/providers` | De dónde salen los stickers: carpeta local y KLIPY | Tauri, ventana, portapapeles |
-| `src-tauri/src/storage` | Ajustes, favoritos y clave | Tauri |
+| `src-tauri/src/providers` | De dónde salen los stickers: carpeta local, KLIPY y GIPHY. `web.rs` es lo que comparten los dos últimos | Tauri, ventana, portapapeles |
+| `src-tauri/src/storage` | Ajustes, favoritos y claves | Tauri |
 | `src-tauri/src/platform` | Atajo, ventana, foco, portapapeles, pegado y bandeja | `providers`, `storage` |
 | `src-tauri/src/commands.rs` | Une todo; es lo único visible para el panel | |
 | `src/app/core` | Cliente de los comandos y tipos | `features` |
@@ -20,18 +20,19 @@ Los tipos están en `src/app/core/models.ts` y se serializan en camelCase. Los c
 | Comando | Argumentos | Devuelve |
 |---|---|---|
 | `list_local` | `query` | `Sticker[]` |
-| `search_klipy` | `source`: `klipy` (stickers) o `klipyGif`, `query` (vacío = tendencias), `page` desde 1, `perPage` de 8 a 50 | `StickerPage` |
-| `list_favorites` | | `Favorites` |
+| `search_online` | `source`: `klipy` o `giphy` (stickers), `klipyGif` o `giphyGif`, `query` (vacío = tendencias), `page` desde 1, `perPage` de 8 a 50 | `StickerPage` |
+| `list_favorites` | | `Favorites`: los locales y, por cada origen en línea con favoritos, los suyos o su error |
 | `set_favorite` | `source`, `id`, `favorite` | |
 | `use_sticker` | `source`, `id`, `mode`: `paste` o `copy` | |
 | `get_settings` | | `Settings` |
 | `set_shortcut` | `shortcut` | `Settings` |
 | `choose_folder` | | `Settings` (sin cambios si se cancela) |
 | `set_autostart` | `enabled` | `Settings` |
-| `set_klipy_key` | `key` (vacía = borrarla) | `Settings` |
+| `set_key` | `provider`: `klipy` o `giphy`, `key` (vacía = borrarla) | `Settings` |
+| `set_provider` | `provider` | `Settings` |
 | `hide_panel` | | |
 
-Eventos de Rust al panel: `panel-shown` (enfocar el buscador y recargar) y `open-settings`.
+Eventos de Rust al panel: `panel-shown` (volver a Inicio sin búsqueda, enfocar el buscador y recargar) y `open-settings`.
 
 ## Decisiones
 
@@ -51,4 +52,9 @@ Eventos de Rust al panel: `panel-shown` (enfocar el buscador y recargar) y `open
 - **KLIPY prohíbe guardar copias, reordenar, filtrar o mezclar sus resultados.** Los favoritos guardan solo su identificador, sus grillas van aparte y el
   archivo temporal para pegar un animado se borra solo. En Inicio cada catálogo tiene su sección y se pide con `perPage` 8, justo lo que se muestra: así no
   se recorta lo que KLIPY entrega. Reglas: https://docs.klipy.com/integration-requirements
-- **La clave de KLIPY** vive en el Administrador de credenciales de Windows. Va en la URL de la API, así que ningún error ni log debe incluir la URL.
+- **GIPHY prohíbe además guardar sus respuestas.** El panel las olvida en cada apertura, y Rust solo conoce la última lista de cada catálogo, para pegar sin
+  otra llamada. Sus favoritos se piden cada vez. Reglas: https://developers.giphy.com/docs/api/#best-practices
+- **Un buscador a la vez.** Los dos prohíben mezclar resultados en la misma grilla, y pedir a ambos gastaría el doble de llamadas. `Settings.provider` es el que
+  se usa: el elegido, salvo que solo el otro tenga clave.
+- **Las claves** viven en el Administrador de credenciales de Windows. Van en la URL de cada API, así que ningún error ni log debe incluir la URL.
+- **Con el panel oculto, WebView2 se pausa** y pasa a uso bajo de memoria (`platform/window.rs`). Si no, los animados seguirían gastando CPU.

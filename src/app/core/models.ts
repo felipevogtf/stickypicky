@@ -1,13 +1,14 @@
-/** `klipy` is a KLIPY sticker. */
-export type StickerSource = 'local' | 'klipy' | 'klipyGif';
-export type KlipySource = Exclude<StickerSource, 'local'>;
+export type Provider = 'klipy' | 'giphy';
+/** `klipy` is a KLIPY sticker, `giphy` a GIPHY one. */
+export type StickerSource = 'local' | 'klipy' | 'klipyGif' | 'giphy' | 'giphyGif';
+export type OnlineSource = Exclude<StickerSource, 'local'>;
 export type UseMode = 'paste' | 'copy';
 
 export interface Sticker {
   source: StickerSource;
   id: string;
   title: string;
-  /** Absolute path for local stickers, https URL for KLIPY ones. */
+  /** Absolute path for local stickers, https URL for online ones. */
   preview: string;
   favorite: boolean;
 }
@@ -19,11 +20,15 @@ export interface StickerPage {
 
 export interface Favorites {
   local: Sticker[];
-  klipy: Sticker[];
-  klipyGifs: Sticker[];
-  /** Set when those favorites could not be loaded; the others are still returned. */
-  klipyError: AppError | null;
-  klipyGifsError: AppError | null;
+  /** In display order, only the sources that have favorites or an error. */
+  online: OnlineFavorites[];
+}
+
+export interface OnlineFavorites {
+  source: OnlineSource;
+  items: Sticker[];
+  /** Set when these favorites could not be loaded; the others are still returned. */
+  error: AppError | null;
 }
 
 export interface Settings {
@@ -33,6 +38,9 @@ export interface Settings {
   folder: string | null;
   autostart: boolean;
   hasKlipyKey: boolean;
+  hasGiphyKey: boolean;
+  /** The one to use: the saved choice if it has a key, else the other one with a key. */
+  provider: Provider;
 }
 
 export type AppErrorCode =

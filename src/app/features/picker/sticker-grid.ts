@@ -32,8 +32,8 @@ export interface Section {
   key: string;
   /** Visible heading, when the grid has more than one section. */
   heading?: string;
-  /** KLIPY requires attribution next to its results. */
-  klipy?: boolean;
+  /** Online providers require it next to their results. */
+  attribution?: string;
   columns: number;
   items: Sticker[];
   message?: string;

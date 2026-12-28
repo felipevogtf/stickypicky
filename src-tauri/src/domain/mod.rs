@@ -5,5 +5,8 @@ mod settings;
 mod sticker;
 
 pub use error::AppError;
-pub use settings::Settings;
-pub use sticker::{Favorites, ResolvedSticker, Sticker, StickerPage, StickerSource, UseMode};
+pub use settings::{provider_in_use, Settings};
+pub use sticker::{
+    Catalog, Favorites, OnlineFavorites, Provider, ResolvedSticker, Sticker, StickerPage,
+    StickerSource, UseMode,
+};

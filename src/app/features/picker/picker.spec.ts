@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { KlipySource, Settings, Sticker, StickerSource } from '../../core/models';
+import { OnlineFavorites, OnlineSource, Settings, Sticker, StickerSource } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
 import { SettingsStore } from '../../core/settings-store';
 import { Picker } from './picker';
@@ -18,14 +18,24 @@ const settings: Settings = {
   folder: 'C:\\s',
   autostart: false,
   hasKlipyKey: true,
+  hasGiphyKey: false,
+  provider: 'klipy',
 };
+const bothKeys: Settings = { ...settings, hasGiphyKey: true };
+const onGiphy: Settings = { ...bothKeys, provider: 'giphy' };
 
-const results = (source: KlipySource, ...ids: string[]) => ({
+const results = (source: OnlineSource, ...ids: string[]) => ({
   items: ids.map((id) => sticker(id, source)),
   hasNext: false,
 });
 const ids = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => `${prefix}${i}`);
+
+const listed = (source: OnlineSource, items: Sticker[] = []): OnlineFavorites => ({
+  source,
+  items,
+  error: null,
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -36,13 +46,14 @@ function deferred<T>() {
 describe('Picker', () => {
   const api = {
     listLocal: vi.fn(),
-    searchKlipy: vi.fn(),
+    searchOnline: vi.fn(),
     useSticker: vi.fn(),
     hidePanel: vi.fn(),
     chooseFolder: vi.fn(),
     listFavorites: vi.fn(),
     setFavorite: vi.fn(),
     getSettings: vi.fn(),
+    setProvider: vi.fn(),
     onPanelShown: vi.fn(),
     previewSrc: (item: Sticker) => item.preview,
   };
@@ -77,7 +88,7 @@ describe('Picker', () => {
   const announced = () => find('[aria-live]')!.textContent!.trim();
   /** KLIPY answers with these ids for each source. */
   const klipy = (stickers: string[], gifs: string[] = []) =>
-    api.searchKlipy.mockImplementation(async (source: KlipySource) =>
+    api.searchOnline.mockImplementation(async (source: OnlineSource) =>
       results(source, ...(source === 'klipy' ? stickers : gifs)),
     );
 
@@ -152,12 +163,12 @@ describe('Picker', () => {
       ['klipyGif', '', 1, 8],
     ];
     expect(find('#tab-home')!.getAttribute('aria-selected')).toBe('true');
-    expect(api.searchKlipy.mock.calls).toEqual(calls);
+    expect(api.searchOnline.mock.calls).toEqual(calls);
     showPanel();
     await settle();
     await openTab('mine');
     await openTab('home');
-    expect(api.searchKlipy.mock.calls).toEqual(calls);
+    expect(api.searchOnline.mock.calls).toEqual(calls);
   });
 
   it('starts clean on home every time it is opened', async () => {
@@ -171,7 +182,7 @@ describe('Picker', () => {
   });
 
   it('does not ask KLIPY for more just because the tab changed', async () => {
-    api.searchKlipy.mockImplementation(async (source: KlipySource) => ({
+    api.searchOnline.mockImplementation(async (source: OnlineSource) => ({
       ...results(source, 'x'),
       hasNext: true,
     }));
@@ -179,16 +190,16 @@ describe('Picker', () => {
     await openTab('stickers');
     const area = find('#results')!;
     area.scrollTop = 300;
-    const calls = api.searchKlipy.mock.calls.length;
+    const calls = api.searchOnline.mock.calls.length;
     await openTab('gifs');
     expect(area.scrollTop).toBe(0);
     area.dispatchEvent(new Event('scroll'));
     await settle();
-    expect(api.searchKlipy.mock.calls.length).toBe(calls);
+    expect(api.searchOnline.mock.calls.length).toBe(calls);
     area.scrollTop = 10;
     area.dispatchEvent(new Event('scroll'));
     await settle();
-    expect(api.searchKlipy.mock.calls.length).toBe(calls + 1);
+    expect(api.searchOnline.mock.calls.length).toBe(calls + 1);
   });
 
   it('says nothing in a new opening about a copy asked for in the previous one', async () => {
@@ -204,10 +215,10 @@ describe('Picker', () => {
   it('shows the error under the favorites that failed', async () => {
     api.listFavorites.mockResolvedValue({
       local: [],
-      klipy: [],
-      klipyGifs: [sticker('g', 'klipyGif')],
-      klipyError: { code: 'offline', message: '' },
-      klipyGifsError: null,
+      online: [
+        { source: 'klipy', items: [], error: { code: 'offline', message: '' } },
+        listed('klipyGif', [sticker('g', 'klipyGif')]),
+      ],
     });
     await openTab('favorites');
     const failed = find('.message')!.closest('.section')!;
@@ -229,7 +240,7 @@ describe('Picker', () => {
     expect(find('#tab-stickers')!.getAttribute('aria-selected')).toBe('true');
     expect(input.value).toBe('cat');
     expect(document.activeElement).toBe(input);
-    expect(api.searchKlipy).toHaveBeenLastCalledWith('klipy', 'cat', 1, 24);
+    expect(api.searchOnline).toHaveBeenLastCalledWith('klipy', 'cat', 1, 24);
     expect(api.useSticker).not.toHaveBeenCalled();
     fixture.nativeElement.remove();
   });
@@ -268,10 +279,7 @@ describe('Picker', () => {
   it('moves between sections with different column counts', async () => {
     api.listFavorites.mockResolvedValue({
       local: ['a', 'b', 'c', 'd'].map((id) => sticker(id)),
-      klipy: [],
-      klipyGifs: results('klipyGif', ...ids('g', 5)).items,
-      klipyError: null,
-      klipyGifsError: null,
+      online: [listed('klipyGif', results('klipyGif', ...ids('g', 5)).items)],
     });
     await openTab('favorites');
     for (const key of ['ArrowDown', 'End', 'Home', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
@@ -289,7 +297,7 @@ describe('Picker', () => {
 
   it('keeps the other sections when one fails, and retries only that one', async () => {
     document.body.append(fixture.nativeElement);
-    api.searchKlipy.mockImplementation(async (source: KlipySource) => {
+    api.searchOnline.mockImplementation(async (source: OnlineSource) => {
       if (source === 'klipy') throw { code: 'offline', message: '' };
       return results(source, 'g');
     });
@@ -298,14 +306,14 @@ describe('Picker', () => {
     expect(options()).toEqual(['a', 'b', 'g']);
     expect(announced()).toBe('3 resultados. Stickers: No hay conexión.');
     klipy(['s'], ['g']);
-    const calls = api.searchKlipy.mock.calls.length;
+    const calls = api.searchOnline.mock.calls.length;
     const retry = find<HTMLButtonElement>('.message button')!;
     retry.focus();
     retry.click();
     await settle();
     expect(document.activeElement).toBe(input);
     expect(options()).toEqual(['a', 'b', 's', 'g']);
-    expect(api.searchKlipy.mock.calls.length).toBe(calls + 1);
+    expect(api.searchOnline.mock.calls.length).toBe(calls + 1);
     fixture.nativeElement.remove();
   });
 
@@ -326,7 +334,7 @@ describe('Picker', () => {
   it('never takes a stale result on Enter', async () => {
     api.listLocal.mockResolvedValue([]);
     const answer = deferred<unknown>();
-    api.searchKlipy.mockImplementation((source: KlipySource) =>
+    api.searchOnline.mockImplementation((source: OnlineSource) =>
       source === 'klipy' ? answer.promise : Promise.resolve(results(source, 'g')),
     );
     type('cat');
@@ -371,13 +379,10 @@ describe('Picker', () => {
     expect(api.setFavorite).toHaveBeenLastCalledWith('klipy', '1', true);
     expect(options()).toEqual(['1, favorito', '1']);
 
-    const favorite = (source: KlipySource) => ({ ...sticker('1', source), favorite: true });
+    const favorite = (source: OnlineSource) => ({ ...sticker('1', source), favorite: true });
     api.listFavorites.mockResolvedValue({
       local: [],
-      klipy: [favorite('klipy')],
-      klipyGifs: [favorite('klipyGif')],
-      klipyError: null,
-      klipyGifsError: null,
+      online: [listed('klipy', [favorite('klipy')]), listed('klipyGif', [favorite('klipyGif')])],
     });
     type('');
     await openTab('favorites');
@@ -460,14 +465,149 @@ describe('Picker', () => {
   it('filters local favorites by every word, ignoring accents', async () => {
     api.listFavorites.mockResolvedValue({
       local: [{ ...sticker('gatos/a'), title: 'Canción feliz' }, sticker('b')],
-      klipy: [],
-      klipyGifs: [],
-      klipyError: null,
-      klipyGifsError: null,
+      online: [],
     });
     press('Tab', { ctrlKey: true, shiftKey: true });
     type('gatos CANCION');
     await settle();
     expect(fixture.nativeElement.querySelectorAll('[role="option"]').length).toBe(1);
+  });
+
+  describe('with two providers', () => {
+    const answer = async (source: OnlineSource) =>
+      results(source, source.startsWith('giphy') ? `${source}-g` : `${source}-k`);
+    const apply = async (next: Settings) => {
+      TestBed.inject(SettingsStore).apply(next);
+      await settle();
+    };
+    const selector = () => find('[role="group"][aria-label="Buscador"]');
+    const choose = async (name: string) => {
+      Array.from(selector()!.querySelectorAll('button'))
+        .find((button) => button.textContent!.trim() === name)!
+        .click();
+      await settle();
+    };
+
+    beforeEach(() => {
+      api.searchOnline.mockImplementation(answer);
+      api.setProvider.mockResolvedValue(onGiphy);
+    });
+
+    it('shows the selector only when both keys exist', async () => {
+      await openTab('stickers');
+      expect(selector()).toBeNull();
+      expect(find('.attribution')!.textContent).toBe('Con tecnología de KLIPY');
+      await apply(bothKeys);
+      expect(selector()!.querySelectorAll('button').length).toBe(2);
+      await openTab('gifs');
+      expect(selector()).not.toBeNull();
+    });
+
+    it('keeps the selector when the search fails, to switch back', async () => {
+      api.searchOnline.mockRejectedValue({ code: 'offline', message: '' });
+      await apply(onGiphy);
+      await openTab('gifs');
+      expect(find('.status')).not.toBeNull();
+      expect(selector()).not.toBeNull();
+    });
+
+    it('shows only the new provider, even when the old one answers late', async () => {
+      const slow = deferred<unknown>();
+      api.searchOnline.mockImplementation((source: OnlineSource) =>
+        source === 'klipy' ? slow.promise : answer(source),
+      );
+      await apply(bothKeys);
+      await openTab('stickers');
+      await choose('GIPHY');
+      expect(api.setProvider).toHaveBeenLastCalledWith('giphy');
+      expect(options()).toEqual(['giphy-g']);
+      slow.resolve(results('klipy', 'late'));
+      await settle();
+      expect(options()).toEqual(['giphy-g']);
+      expect(find('.attribution')!.textContent).toBe('Powered By GIPHY');
+      press('Enter');
+      expect(api.useSticker).toHaveBeenLastCalledWith('giphy', 'giphy-g', 'paste');
+    });
+
+    it('drops the highlight and goes back to the top on switching', async () => {
+      await apply(bothKeys);
+      await openTab('stickers');
+      press('ArrowDown');
+      await settle();
+      expect(activeId()).toBe('sticker-0');
+      find('#results')!.scrollTop = 40;
+      await choose('GIPHY');
+      expect(activeId()).toBeNull();
+      expect(find('#results')!.scrollTop).toBe(0);
+      api.setProvider.mockResolvedValue(bothKeys);
+      await choose('KLIPY');
+      expect(activeId()).toBeNull();
+    });
+
+    it('asks GIPHY again on each opening, but not KLIPY', async () => {
+      const calls = (prefix: string) =>
+        api.searchOnline.mock.calls.filter(([source]) => String(source).startsWith(prefix)).length;
+      api.getSettings.mockResolvedValue(onGiphy);
+      await apply(onGiphy);
+      expect([calls('klipy'), calls('giphy')]).toEqual([2, 2]);
+      showPanel();
+      await settle();
+      expect([calls('klipy'), calls('giphy')]).toEqual([2, 4]);
+      api.getSettings.mockResolvedValue(bothKeys);
+      await apply(bothKeys);
+      showPanel();
+      await settle();
+      expect([calls('klipy'), calls('giphy')]).toEqual([2, 4]);
+    });
+
+    it('names the provider in the placeholder', async () => {
+      const expected = async (name: string) => {
+        for (const [tab, text] of [
+          ['home', `Buscar en tus stickers y en ${name}`],
+          ['mine', 'Buscar en tus stickers'],
+          ['stickers', `Buscar stickers en ${name}`],
+          ['gifs', `Buscar GIF en ${name}`],
+          ['favorites', 'Filtrar tus favoritos'],
+        ]) {
+          await openTab(tab);
+          expect(input.placeholder).toBe(text);
+        }
+      };
+      api.listFavorites.mockResolvedValue({ local: [], online: [] });
+      await expected('KLIPY');
+      await apply(onGiphy);
+      await expected('GIPHY');
+      await apply({ ...onGiphy, folder: null });
+      await openTab('home');
+      expect(input.placeholder).toBe('Buscar en GIPHY');
+    });
+
+    it('lists the favorites of the four sources apart, removing from one only', async () => {
+      const sources = ['klipy', 'klipyGif', 'giphy', 'giphyGif'] as const;
+      api.listFavorites.mockResolvedValue({
+        local: [],
+        online: sources.map((source) =>
+          listed(source, [{ ...sticker('1', source), title: source, favorite: true }]),
+        ),
+      });
+      await apply(bothKeys);
+      await openTab('favorites');
+      const texts = (selector: string) =>
+        Array.from(fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>).map(
+          (element) => element.textContent!.trim(),
+        );
+      expect(texts('h2')).toEqual(['Stickers', 'GIF', 'Stickers', 'GIF']);
+      expect(texts('.attribution')).toEqual([
+        'Con tecnología de KLIPY',
+        'Con tecnología de KLIPY',
+        'Powered By GIPHY',
+        'Powered By GIPHY',
+      ]);
+      for (let i = 0; i < 3; i++) press('ArrowDown');
+      press('d', { ctrlKey: true });
+      await settle();
+      expect(api.setFavorite).toHaveBeenLastCalledWith('giphy', '1', false);
+      expect(options()).toEqual(['klipy, favorito', 'klipyGif, favorito', 'giphyGif, favorito']);
+    });
   });
 });

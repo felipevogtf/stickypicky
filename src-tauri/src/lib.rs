@@ -96,7 +96,7 @@ pub fn run() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_local,
-            commands::search_klipy,
+            commands::search_online,
             commands::list_favorites,
             commands::set_favorite,
             commands::use_sticker,
@@ -104,7 +104,8 @@ pub fn run() -> tauri::Result<()> {
             commands::set_shortcut,
             commands::choose_folder,
             commands::set_autostart,
-            commands::set_klipy_key,
+            commands::set_key,
+            commands::set_provider,
             commands::hide_panel,
         ])
         .run(tauri::generate_context!())

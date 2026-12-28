@@ -10,12 +10,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { errorText } from '../../core/app-error';
-import { AppError } from '../../core/models';
+import { AppError, Provider } from '../../core/models';
 import { SettingsStore } from '../../core/settings-store';
 import { StickerApi } from '../../core/sticker-api';
 import { heldModifiers, keycaps, toAccelerator } from './accelerator';
 
-type Field = 'shortcut' | 'folder' | 'autostart' | 'key';
+type Field = 'shortcut' | 'folder' | 'autostart' | Provider;
 
 @Component({
   selector: 'app-settings',
@@ -27,6 +27,11 @@ type Field = 'shortcut' | 'folder' | 'autostart' | 'key';
 export class Settings {
   private readonly api = inject(StickerApi);
   protected readonly store = inject(SettingsStore);
+
+  protected readonly providers = [
+    { id: 'klipy', name: 'KLIPY', site: 'partner.klipy.com', saved: 'hasKlipyKey' },
+    { id: 'giphy', name: 'GIPHY', site: 'developers.giphy.com', saved: 'hasGiphyKey' },
+  ] as const;
 
   readonly back = output<void>();
   private readonly backButton = viewChild.required<ElementRef<HTMLButtonElement>>('backButton');
@@ -87,14 +92,19 @@ export class Settings {
     if (!saved) input.checked = !input.checked;
   }
 
-  protected async saveKey(event: Event, input: HTMLInputElement): Promise<void> {
+  protected async saveKey(
+    event: Event,
+    provider: Provider,
+    input: HTMLInputElement,
+  ): Promise<void> {
     event.preventDefault();
     const key = input.value.trim();
-    if (key && (await this.save('key', () => this.store.setKlipyKey(key)))) input.value = '';
+    if (key && (await this.save(provider, () => this.store.setKey(provider, key))))
+      input.value = '';
   }
 
-  protected deleteKey(): void {
-    void this.save('key', () => this.store.setKlipyKey(''));
+  protected deleteKey(provider: Provider): void {
+    void this.save(provider, () => this.store.setKey(provider, ''));
   }
 
   private async save(field: Field, action: () => Promise<void>): Promise<boolean> {

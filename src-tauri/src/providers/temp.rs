@@ -1,5 +1,5 @@
-//! Short-lived copies of animated KLIPY stickers, which have to be files to be pasted.
-//! KLIPY forbids keeping its media, so they are deleted soon after.
+//! Short-lived copies of animated online stickers, which have to be files to be pasted.
+//! KLIPY and GIPHY forbid keeping their media, so they are deleted soon after.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};

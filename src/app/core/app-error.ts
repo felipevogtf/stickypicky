@@ -2,9 +2,9 @@ import { AppError, AppErrorCode } from './models';
 
 /** Default text shown to the user for each error code. */
 export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
-  noKey: 'Falta tu clave de KLIPY.',
-  invalidKey: 'La clave de KLIPY no es válida.',
-  rateLimited: 'Llegaste al límite de KLIPY. Espera un momento.',
+  noKey: 'Falta tu clave del buscador.',
+  invalidKey: 'La clave del buscador no es válida.',
+  rateLimited: 'Llegaste al límite del buscador. Espera un momento.',
   offline: 'No hay conexión.',
   notFound: 'Ese sticker ya no está disponible.',
   folderMissing: 'No encontramos tu carpeta de stickers.',
@@ -13,6 +13,14 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   invalidShortcut: 'Ese atajo no es válido.',
   unexpected: 'Algo salió mal.',
 };
+
+const FROM_BACKEND = new Set<AppErrorCode>([
+  'noKey',
+  'invalidKey',
+  'rateLimited',
+  'invalidShortcut',
+  'unexpected',
+]);
 
 export function toAppError(thrown: unknown): AppError {
   if (typeof thrown === 'object' && thrown !== null) {
@@ -26,8 +34,8 @@ export function toAppError(thrown: unknown): AppError {
   return { code: 'unexpected', message: '' };
 }
 
-/** The backend message is user-facing and more precise than ours for these codes. */
+/** For these codes the backend message is user-facing and more precise: it names the provider. */
 export function errorText({ code, message }: AppError): string {
-  if ((code === 'unexpected' || code === 'invalidShortcut') && message) return message;
+  if (FROM_BACKEND.has(code) && message) return message;
   return ERROR_MESSAGES[code] ?? ERROR_MESSAGES.unexpected;
 }
