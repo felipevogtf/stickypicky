@@ -7,8 +7,8 @@ use windows::Win32::Security::Credentials::{
     CRED_TYPE_GENERIC,
 };
 
-pub const KLIPY_KEY: &str = "Pegatina/KLIPY";
-pub const GIPHY_KEY: &str = "Pegatina/GIPHY";
+pub const KLIPY_KEY: &str = "StickyPicky/KLIPY";
+pub const GIPHY_KEY: &str = "StickyPicky/GIPHY";
 
 pub fn read(target: &str) -> Result<Option<String>> {
     let mut credential = std::ptr::null_mut::<CREDENTIALW>();
@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn saves_trimmed_reads_and_deletes() -> Result<()> {
-        let target = format!("Pegatina/test-{}", std::process::id());
+        let target = format!("StickyPicky/test-{}", std::process::id());
         save(&target, "")?;
         assert_eq!(read(&target)?, None);
         save(&target, "  abc-123 \n")?;

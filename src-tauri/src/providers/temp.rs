@@ -71,7 +71,7 @@ mod tests {
     #[test]
     fn creates_unique_safe_names_and_clears_only_its_own_files() -> io::Result<()> {
         let dir = TestDir::new("temp")?;
-        let own = dir.path().join("pegatina");
+        let own = dir.path().join("stickypicky");
         let first = create_gif(&own, "..\\..\\Hola: \"gato\"?", b"1")?;
         let second = create_gif(&own, "..\\..\\Hola: \"gato\"?", b"2")?;
         assert_ne!(first, second);

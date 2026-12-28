@@ -23,7 +23,7 @@ fn on_hotkey(app: &AppHandle) {
         return;
     }
     window::toggle(app);
-    let tracing = std::env::var("PEGATINA_TRACE").is_ok_and(|value| value == "1");
+    let tracing = std::env::var("STICKYPICKY_TRACE").is_ok_and(|value| value == "1");
     if tracing && window::is_visible(app) {
         eprintln!("panel visible in {} ms", start.elapsed().as_millis());
     }
@@ -46,7 +46,7 @@ fn on_tray(app: &AppHandle, action: TrayAction) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let app = app.handle();
-    let temp = std::env::temp_dir().join("pegatina");
+    let temp = std::env::temp_dir().join("stickypicky");
     let library = Library::open(&app.path().app_config_dir()?, temp)?;
     if let Some(folder) = library.folder() {
         commands::allow_folder(app, &folder);

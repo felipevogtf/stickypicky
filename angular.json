@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "pegatina": {
+    "stickypicky": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -73,10 +73,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "pegatina:build:production"
+              "buildTarget": "stickypicky:build:production"
             },
             "development": {
-              "buildTarget": "pegatina:build:development"
+              "buildTarget": "stickypicky:build:development"
             }
           },
           "defaultConfiguration": "development"

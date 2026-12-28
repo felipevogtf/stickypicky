@@ -1,10 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pegatina",
+  "productName": "StickyPicky",
   "version": "0.1.0",
-  "identifier": "cl.felipevogt.pegatina",
+  "identifier": "io.github.felipevogtf.stickypicky",
   "build": {
-    "frontendDist": "../dist/pegatina/browser",
+    "frontendDist": "../dist/stickypicky/browser",
     "devUrl": "http://localhost:4200",
     "beforeDevCommand": "npm start",
     "beforeBuildCommand": "npm run build"
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "panel",
-        "title": "Pegatina",
+        "title": "StickyPicky",
         "width": 420,
         "height": 440,
         "visible": false,

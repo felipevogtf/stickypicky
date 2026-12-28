@@ -239,7 +239,7 @@ mod tests {
     #[test]
     fn no_folder_is_empty_and_a_deleted_one_is_an_error() -> Result<(), AppError> {
         assert!(list(None, "")?.is_empty());
-        let gone = std::env::temp_dir().join("pegatina-test-no-such-folder");
+        let gone = std::env::temp_dir().join("stickypicky-test-no-such-folder");
         assert_eq!(list(Some(&gone), "").err(), Some(AppError::FolderMissing));
         Ok(())
     }

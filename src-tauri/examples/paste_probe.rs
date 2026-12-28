@@ -1,7 +1,7 @@
 //! Copies a test sticker so pasting can be checked by hand: `cargo run --example paste_probe -- png|gif`
 
 use image::{codecs::gif::GifEncoder, codecs::gif::Repeat, Delay, Frame, Rgba, RgbaImage};
-use pegatina_lib::platform::clipboard;
+use stickypicky_lib::platform::clipboard;
 use windows::Win32::Foundation::HWND;
 
 /// Circle on a transparent background.
@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match std::env::args().nth(1).as_deref() {
         Some("png") => clipboard::copy_image(owner, &sticker([240, 90, 60], 110))?,
         Some("gif") => {
-            let path = std::env::temp_dir().join("pegatina-probe.gif");
+            let path = std::env::temp_dir().join("stickypicky-probe.gif");
             let mut encoder = GifEncoder::new(std::fs::File::create(&path)?);
             encoder.set_repeat(Repeat::Infinite)?;
             for (color, radius) in [([240, 90, 60], 110), ([60, 120, 240], 60)] {

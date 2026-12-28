@@ -50,7 +50,7 @@ pub fn create(
 
     let on_click = on_action.clone();
     let mut tray = TrayIconBuilder::new()
-        .tooltip("Pegatina")
+        .tooltip("StickyPicky")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| {
