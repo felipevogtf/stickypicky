@@ -8,6 +8,9 @@ Probado el 24-12-2026 en Windows 11, con un PNG transparente y un GIF de dos cua
 | Slack (escritorio) | Adjunto, con la transparencia | Adjunto. Falta confirmar la animación al enviarlo |
 | Discord | Sin probar | Sin probar |
 
+El 28-12-2026 se repitió en WhatsApp con un GIF real de GIPHY elegido en el panel: también queda fijo. Un MP4 de 3 segundos copiado como archivo llega con
+reproductor, como video, y WhatsApp no ofrece enviarlo como GIF.
+
 En WhatsApp se probó con la app completa; en Slack, con `cargo run --example paste_probe -- png` (o `gif`) y `Ctrl + V`.
 
 ## Enter mantenido
