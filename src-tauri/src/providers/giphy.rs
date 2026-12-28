@@ -127,6 +127,14 @@ impl Giphy {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn show(&self, catalog: Catalog, items: Vec<Item>) {
+        self.on_screen().extend(
+            items
+                .into_iter()
+                .map(|item| ((catalog, item.id.clone()), item)),
+        );
+    }
+
     /// Call when the key changes.
     pub fn forget(&self) {
         self.on_screen().clear();
@@ -186,11 +194,8 @@ impl Giphy {
         if offset == 0 {
             on_screen.retain(|(of, _), _| *of != catalog);
         }
-        on_screen.extend(
-            items
-                .into_iter()
-                .map(|item| ((catalog, item.id.clone()), item)),
-        );
+        drop(on_screen);
+        self.show(catalog, items);
         Ok(StickerPage {
             items: stickers,
             has_next: next.is_some_and(|next| next <= last),
@@ -227,6 +232,7 @@ impl Giphy {
             .iter()
             .filter_map(|id| found.iter().find(|item| item.id == *id)?.sticker(catalog))
             .collect();
+        self.show(catalog, found);
         (stickers, error)
     }
 
@@ -356,6 +362,8 @@ mod tests {
             request.join().map_err(|_| "server")?,
             format!("GET /v1/gifs?api_key={KEY}&ids=alpha2%2Cgone%2Czeta1 HTTP/1.1")
         );
+        // On screen now, so pasting one needs no other call.
+        assert_eq!(giphy.on_screen().len(), 2);
         let (favorites, error) = run(giphy.favorites(Some(KEY), Catalog::Stickers, &ids))?;
         assert_eq!((favorites.len(), error), (0, Some(AppError::Offline)));
         let (_, error) = run(giphy.favorites(None, Catalog::Stickers, &ids))?;

@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -87,6 +89,8 @@ const awaiting = (feed: OnlineFeed) =>
 })
 export class Picker {
   private readonly api = inject(StickerApi);
+  private readonly injector = inject(Injector);
+  private readonly changes = inject(ChangeDetectorRef);
   private readonly store = inject(SettingsStore);
   private readonly local = inject(LocalSearch);
   private readonly sets = {
@@ -292,13 +296,8 @@ export class Picker {
       this.useRequest++;
       // GIPHY forbids caching its responses: nothing of its own outlives an opening.
       for (const feed of Object.values(this.sets.giphy)) feed.reset();
-      this.favorites.update(
-        (all) =>
-          all && {
-            ...all,
-            online: all.online.filter((list) => providerOf(list.source) !== 'giphy'),
-          },
-      );
+      this.favoritesRequest++;
+      this.favorites.set(null);
       this.selectTab('home');
       this.query.set('');
       this.stopPreparing();
@@ -329,14 +328,17 @@ export class Picker {
   }
 
   protected async chooseProvider(provider: Provider): Promise<void> {
-    if (provider === this.provider()) return;
     try {
-      await this.store.setProvider(provider);
+      if (provider !== this.provider()) {
+        await this.store.setProvider(provider);
+        this.results().nativeElement.scrollTop = 0;
+      }
     } catch (error) {
       this.report(error);
-      return;
     }
-    this.results().nativeElement.scrollTop = 0;
+    // Once the search box names the new provider, so that a screen reader says it.
+    afterNextRender(() => this.focusSearch(), { injector: this.injector });
+    this.changes.markForCheck();
   }
 
   protected openSettings(): void {

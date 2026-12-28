@@ -64,7 +64,7 @@
           <button
             type="button"
             [attr.aria-pressed]="item.id === provider()"
-            (click)="chooseProvider(item.id); focusSearch()"
+            (click)="chooseProvider(item.id)"
           >
             {{ item.name }}
           </button>

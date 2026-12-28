@@ -560,6 +560,45 @@ describe('Picker', () => {
       expect([calls('klipy'), calls('giphy')]).toEqual([2, 4]);
     });
 
+    it('waits for the favorites of each opening instead of saying there are none', async () => {
+      const favorites = (id: string) => ({
+        local: [],
+        online: [listed('giphy', [sticker(id, 'giphy')])],
+      });
+      api.listFavorites.mockResolvedValueOnce(favorites('old'));
+      await openTab('favorites');
+      expect(options()).toEqual(['old']);
+      const [late, slow] = [deferred<unknown>(), deferred<unknown>()];
+      api.listFavorites.mockReturnValueOnce(late.promise).mockReturnValueOnce(slow.promise);
+      await openTab('home');
+      await openTab('favorites');
+      showPanel();
+      await settle();
+      late.resolve(favorites('late'));
+      await openTab('favorites');
+      expect(options()).toEqual([]);
+      expect(find('#results')!.getAttribute('aria-busy')).toBe('true');
+      expect(find('.status')).toBeNull();
+      slow.resolve(favorites('new'));
+      await settle();
+      expect(options()).toEqual(['new']);
+    });
+
+    it('focuses the search box once it names the chosen provider', async () => {
+      document.body.append(fixture.nativeElement);
+      await apply(bothKeys);
+      await openTab('stickers');
+      const named: string[] = [];
+      input.addEventListener('focus', () => named.push(input.getAttribute('aria-label')!));
+      find('[aria-label="Buscador"] button')!.focus();
+      await choose('GIPHY');
+      expect(named).toEqual(['Buscar stickers en GIPHY']);
+      find('[aria-label="Buscador"] button')!.focus();
+      await choose('GIPHY');
+      expect(named.length).toBe(2);
+      fixture.nativeElement.remove();
+    });
+
     it('names the provider in the placeholder', async () => {
       const expected = async (name: string) => {
         for (const [tab, text] of [
