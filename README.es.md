@@ -58,7 +58,8 @@
    **Ejecutar de todas formas**. También puedes [compilarlo tú](#compilar).
 4. StickyPicky queda en la bandeja del sistema. Ábrelo con <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>
 
-Para desinstalarlo: **Configuración > Aplicaciones > Aplicaciones instaladas**, en Windows.
+Para desinstalarlo, primero borra tus claves en **Ajustes** (**Borrar clave**), porque si no Windows las conserva. Luego ve a
+**Configuración > Aplicaciones > Aplicaciones instaladas** y marca la opción de borrar los datos de la app.
 
 ## Configura KLIPY y GIPHY
 
@@ -106,15 +107,18 @@ Las apps no ofrecen una forma oficial de pegar un sticker nativo: cada una lo re
 | Slack de escritorio | Se adjunta como imagen | Se adjunta como GIF; falta confirmar la animación al enviarlo |
 | Discord | Sin probar | Sin probar |
 
-Otras apps que aceptan imágenes pegadas también deberían funcionar. Más detalles, en inglés, en [docs/compatibility.md](docs/compatibility.md).
+Visto en el cuadro de mensaje, antes de enviar; los animados se probaron solo con GIF. Otras apps que aceptan imágenes pegadas también deberían funcionar. Más detalles, en inglés, en [docs/compatibility.md](docs/compatibility.md).
 
 ## Privacidad
 
 - Sin cuenta, sin telemetría y sin servidor nuestro.
-- Tus búsquedas van directo desde tu PC al buscador que elegiste, con tu clave. Las vistas previas se cargan desde sus servidores.
+- Con una clave guardada, abrir el panel le pide las tendencias al buscador que elegiste, y tus búsquedas van directo a él desde tu PC. Las vistas previas se
+  cargan desde sus servidores y no quedan en el disco.
+- **Lo que escribes en Inicio también se envía a ese buscador.** Para buscar solo en tu carpeta, usa la pestaña **Míos**.
+- La pestaña Favoritos consulta a cada buscador del que tengas favoritos.
 - Las claves se guardan en el Administrador de credenciales de Windows, nunca en un archivo de texto.
 - Los ajustes y favoritos quedan en tu PC. De un favorito de KLIPY o GIPHY se guarda solo su identificador.
-- Para pegar un animado se crea un archivo temporal, que se borra después de unos 5 minutos.
+- Para pegar un animado de KLIPY o GIPHY se crea un archivo temporal, que se borra después de unos 5 minutos, o al volver a abrir la app si la cierras antes.
 
 ## Preguntas frecuentes
 
@@ -144,7 +148,7 @@ npx tauri dev
 ```
 
 `npx tauri build` deja el instalador en `src-tauri\target\release\bundle\nsis`, y `scripts\check.ps1` corre todas las revisiones (necesita PowerShell 7).
-La estructura del código está explicada, en inglés, en [docs/architecture.md](docs/architecture.md).
+La estructura del código está explicada, en inglés, en [docs/architecture.md](docs/architecture.md). Los avisos de errores y los pull requests son bienvenidos.
 
 ## Licencia
 

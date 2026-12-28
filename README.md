@@ -65,7 +65,8 @@
    You can also [build it yourself](#build-from-source).
 4. StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
 
-To uninstall it, use **Settings > Apps > Installed apps** in Windows.
+To uninstall it, first delete your keys in **Ajustes** (**Borrar clave**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
+and tick the option to delete the app data.
 
 ## Set up KLIPY and GIPHY
 
@@ -113,15 +114,19 @@ Apps offer no official way to paste a native sticker, so each one receives an im
 | Slack desktop | Attached as an image | Attached as a GIF file; animation after sending not confirmed |
 | Discord | Not tested yet | Not tested yet |
 
-Other apps that accept pasted images should work too. Details in [docs/compatibility.md](docs/compatibility.md).
+Seen in the message box, before sending; animations were tested only with GIF files. Other apps that accept pasted images should work too. Details in [docs/compatibility.md](docs/compatibility.md).
 
 ## Privacy
 
 - No account, no telemetry and no server of ours.
-- Your searches go straight from your PC to the provider you chose, with your key. Previews load from its servers.
+- With a key saved, opening the panel asks the provider you chose for what is trending, and your searches go straight to it from your PC. Previews load from
+  its servers and are not kept on disk.
+- **What you type on the home tab is also sent to that provider.** To search only your own folder, use the **Míos** tab.
+- The favorites tab asks each provider you have favorites from.
 - API keys are stored in Windows Credential Manager, never in a text file.
 - Settings and favorites stay on your PC. A favorite from KLIPY or GIPHY saves only its identifier.
-- To paste an animated sticker, a temporary file is created and removed after about 5 minutes.
+- To paste an animated sticker from KLIPY or GIPHY, a temporary file is created and removed after about 5 minutes, or the next time the app starts if you close it
+  before.
 
 ## FAQ
 
@@ -156,6 +161,7 @@ npx tauri dev
 |---|---|
 | `npm start` | Only the panel, in a browser with sample data. Accepts `?state=nokey`, `onekey`, `offline`, `empty` and `nofolder` |
 | `scripts\check.ps1` | Format, lint, tests and build. Needs PowerShell 7 |
+| `node scripts\licenses.mjs` | Third-party notices for the installer. Run it when dependencies change |
 | `npx tauri build` | Installer in `src-tauri\target\release\bundle\nsis` |
 
 StickyPicky is built with Rust, Tauri 2 and Angular 21. The structure and the reasons behind it are in [docs/architecture.md](docs/architecture.md).

@@ -24,7 +24,5 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npx --yes npm@11 ci
-      # Tauri needs dist/ to exist before Rust compiles.
-      - run: npm run build
       - run: ./scripts/check.ps1
         shell: pwsh

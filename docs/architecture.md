@@ -1,7 +1,8 @@
 # Architecture
 
 Tauri 2. Rust does everything that touches the system; Angular draws the panel. The panel never touches the disk, the network or the clipboard: it asks through
-the commands in `src-tauri/src/commands.rs`. The one exception is previews, which load from the provider's image servers allowed by the content security policy.
+the commands in `src-tauri/src/commands.rs`. The one exception is previews: the panel loads them from the provider's image servers allowed by the content security policy, or from your folder through Tauri's asset
+protocol.
 
 | Folder | Responsibility | Must not use |
 |---|---|---|
@@ -20,7 +21,7 @@ Types live in `src/app/core/models.ts` and are serialized in camelCase. Commands
 | Command | Arguments | Returns |
 |---|---|---|
 | `list_local` | `query` | `Sticker[]` |
-| `search_online` | `source`: `klipy` or `giphy` (stickers), `klipyGif` or `giphyGif`; `query` (empty = trending); `page` from 1; `perPage` from 8 to 50 | `StickerPage` |
+| `search_online` | `source`: `klipy` or `giphy` (stickers), `klipyGif` or `giphyGif`; `query` (empty = trending); `page` from 1; `perPage` from 8 (KLIPY) or 1 (GIPHY) to 50 | `StickerPage` |
 | `list_favorites` | | `Favorites`: the local ones and, for each online source with favorites, its items or its error |
 | `set_favorite` | `source`, `id`, `favorite` | |
 | `use_sticker` | `source`, `id`, `mode`: `paste` or `copy` | |
@@ -54,7 +55,8 @@ Events from Rust to the panel: `panel-shown` (go back to a home without a search
   shown, so nothing KLIPY returns is cut. Rules: https://docs.klipy.com/integration-requirements
 - **GIPHY also forbids storing its responses.** The panel forgets them at every opening, and Rust only knows the last list of each catalog, to paste without another
   call. Its favorites are requested every time. Rules: https://developers.giphy.com/docs/api/#best-practices
-- **One provider at a time.** Both forbid mixing results in the same grid, and asking both would spend twice the calls. `Settings.provider` is the one in use: the
+- **The WebView is private (`incognito`),** so previews stay in memory and are not kept in a disk cache.
+- **One provider at a time, except in favorites,** where each one has its own section. Both forbid mixing results in the same grid, and asking both would spend twice the calls. `Settings.provider` is the one in use: the
   chosen one, unless only the other has a key.
 - **Keys** live in Windows Credential Manager. They travel in each API's URL, so no error or log may include the URL.
 - **While the panel is hidden, WebView2 is suspended** and set to low memory use (`platform/window.rs`). Otherwise animations would keep using the CPU.
