@@ -43,4 +43,4 @@ With a test window behind the panel, to make sure a held `Enter` never sends the
 | Hidden, share of one core | 0.4 % |
 | Hidden, private RAM | 29 MB |
 
-Measured on December 24, 2026 at commit `fe2b24d`, before GIPHY was added, on a PC with 24 threads and for 10 to 15 seconds per state.
+Measured on December 24, 2026 at commit `305486e`, before GIPHY was added, on a PC with 24 threads and for 10 to 15 seconds per state.
