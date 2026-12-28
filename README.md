@@ -1,52 +1,170 @@
-# Pegatina
+<p align="center">
+  <img src="docs/images/social-preview.png" alt="StickyPicky, a sticker and GIF picker for Windows 11 opened with Win + Shift + period" width="820">
+</p>
 
-Panel de stickers para Windows. `Win + Shift + .` lo abre junto al cursor; eliges uno y se pega en la app donde estabas. Nunca envía el mensaje.
+<h1 align="center">StickyPicky: a fast sticker and GIF picker for Windows 11</h1>
 
-Es un prototipo: Windows 11, sin instalador firmado ni actualizaciones.
+<p align="center">
+  Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>, pick a sticker or a GIF, and it lands in the chat you were typing in.<br>
+  Like the Windows emoji panel, but for KLIPY, GIPHY and your own sticker folder.
+</p>
 
-## Uso
+<p align="center">
+  <a href="https://github.com/felipevogtf/stickypicky/actions/workflows/check.yml"><img src="https://github.com/felipevogtf/stickypicky/actions/workflows/check.yml/badge.svg" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Windows-11-0078D4" alt="Windows 11">
+  <img src="https://img.shields.io/badge/built_with-Rust_and_Tauri-b7410e" alt="Built with Rust and Tauri">
+</p>
 
-| Tecla | Qué hace |
+<p align="center">
+  <a href="https://github.com/felipevogtf/stickypicky/releases">Download</a> ·
+  <a href="#set-up-klipy-and-giphy">Set up</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="README.es.md">Español</a>
+</p>
+
+## Features
+
+- **Opens anywhere** with a global shortcut you can change, right next to the cursor.
+- **Pastes for you** into the app you were using. It never presses `Enter`, so nothing is sent without you.
+- **Stickers and GIFs** from KLIPY or GIPHY, with trending and search.
+- **Your own stickers:** point it to a folder with PNG, WebP, GIF or JPG files, subfolders included.
+- **Favorites**, full keyboard control, and light and dark themes.
+- **Light on your PC:** about 11 ms to show the window, and about 0.4 % of one CPU core while hidden. See [the measurements](docs/compatibility.md#performance).
+
+<table>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+        <img src="docs/images/home-light.png" alt="StickyPicky home with your own stickers and online stickers" width="260">
+      </picture><br>Home
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/gifs-dark.png">
+        <img src="docs/images/gifs-light.png" alt="GIF search tab with the KLIPY and GIPHY selector" width="260">
+      </picture><br>GIFs
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+        <img src="docs/images/settings-light.png" alt="Settings with the shortcut, sticker folder and API keys" width="260">
+      </picture><br>Settings
+    </td>
+  </tr>
+</table>
+
+<sub>Screenshots use sample drawings. The interface is in Spanish only for now.</sub>
+
+## Install
+
+1. Open [Releases](https://github.com/felipevogtf/stickypicky/releases) and download `StickyPicky_x.y.z_x64-setup.exe`.
+2. Run it. It installs for your user only, without administrator rights.
+3. The installer is not code-signed, so Windows may show "Windows protected your PC". If you trust this project, choose **More info**, then **Run anyway**.
+   You can also [build it yourself](#build-from-source).
+4. StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
+
+To uninstall it, use **Settings > Apps > Installed apps** in Windows.
+
+## Set up KLIPY and GIPHY
+
+Online stickers and GIFs need a free API key of your own. One provider is enough. Your own folder works without any key.
+
+| | KLIPY | GIPHY |
+|---|---|---|
+| Get a key | [partner.klipy.com](https://partner.klipy.com) | [developers.giphy.com](https://developers.giphy.com) |
+| Free limit | 100 calls per hour | 100 calls per hour |
+| Reuses results for an hour | Yes | No, its rules forbid it: about 50 openings per hour |
+
+1. Create an account on the provider's site and create an app there. On GIPHY, choose **API**, not SDK.
+2. Copy the key.
+3. In StickyPicky, open the gear icon (**Ajustes**), paste it under **Clave de KLIPY** or **Clave de GIPHY**, and choose **Guardar**.
+
+With both keys saved, a KLIPY / GIPHY selector appears in the Stickers and GIF tabs.
+
+### Other settings
+
+| Setting | In the app | What it does |
+|---|---|---|
+| Shortcut | Atajo para abrir | Choose **Cambiar** and press the new keys. It needs `Win` or `Alt`, or `Ctrl` with `Shift` |
+| Sticker folder | Tu carpeta de stickers | Shows your images in **Míos** and on the home tab |
+| Start with Windows | Iniciar con Windows | Opens StickyPicky in the tray when you sign in |
+
+## Keyboard shortcuts
+
+| Key | Action |
 |---|---|
-| Flechas | Mueven la selección |
-| `Enter` o clic | Pega |
-| `Ctrl + Enter` | Solo copia |
-| `Ctrl + D` | Agrega o quita de favoritos |
-| `Ctrl + Tab` | Cambia de pestaña |
-| `Esc` | Borra la búsqueda; si está vacía, cierra |
+| <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> | Open the panel |
+| Arrow keys | Move the selection |
+| <kbd>Enter</kbd> or click | Paste |
+| <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Copy only |
+| <kbd>Ctrl</kbd> + <kbd>D</kbd> | Add or remove a favorite |
+| <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | Next tab |
+| <kbd>Esc</kbd> | Clear the search, or close the panel |
 
-- **Inicio:** dos filas de tus stickers (si elegiste una carpeta), de stickers y de GIF. «Ver más» abre su pestaña con la misma búsqueda.
-- **Míos:** elige tu carpeta en la pestaña o en Ajustes. Lee PNG, WebP, GIF y JPG, también en subcarpetas.
-- **Stickers y GIF:** necesitan una clave gratuita de https://partner.klipy.com o de https://developers.giphy.com, que se guarda en el Administrador de
-  credenciales de Windows. Con las dos claves, el selector KLIPY / GIPHY elige dónde buscar. Cada clave gratuita permite 100 llamadas por hora y cada
-  apertura gasta hasta 2: KLIPY reutiliza lo pedido durante una hora; GIPHY no lo permite, así que alcanza para unas 50 aperturas por hora.
-- Vive en la bandeja del sistema. Para cerrarla del todo: clic derecho en el ícono, **Salir**.
+## Does it work with WhatsApp, Slack and Discord?
 
-## Límites conocidos
+Apps offer no official way to paste a native sticker, so each one receives an image or a file.
 
-- No hay forma oficial de pegar un sticker nativo: cada app lo recibe como imagen o archivo. Ver [docs/pegado.md](docs/pegado.md).
-- En WhatsApp, los animados quedan fijos.
-- Con «reducir movimiento» activado en Windows, los stickers animados se siguen moviendo en el panel.
-- Pegar reemplaza lo que había en el portapapeles.
-- En programas abiertos como administrador, el sticker solo queda copiado.
-- Un animado de KLIPY o GIPHY copiado sin pegar deja de estar disponible a los 5 minutos.
-- Antes de publicar la app, hay que confirmar con KLIPY y GIPHY el uso del archivo temporal que permite pegar animados. GIPHY pide además su logo oficial y aprobar la app.
+| App | Still sticker | Animated sticker or GIF |
+|---|---|---|
+| WhatsApp desktop | Arrives as an image | **Arrives as a still image**, not animated |
+| Slack desktop | Attached as an image | Attached as a GIF file; animation after sending not confirmed |
+| Discord | Not tested yet | Not tested yet |
 
-## Desarrollo
+Other apps that accept pasted images should work too. Details in [docs/compatibility.md](docs/compatibility.md).
 
-Necesita Node 22, Rust estable y las Build Tools de C++ de Visual Studio. npm 10 falla al resolver las dependencias; usa npm 11 para instalar:
+## Privacy
+
+- No account, no telemetry and no server of ours.
+- Your searches go straight from your PC to the provider you chose, with your key. Previews load from its servers.
+- API keys are stored in Windows Credential Manager, never in a text file.
+- Settings and favorites stay on your PC. A favorite from KLIPY or GIPHY saves only its identifier.
+- To paste an animated sticker, a temporary file is created and removed after about 5 minutes.
+
+## FAQ
+
+**The shortcut does nothing.** Another app may be using it. Open StickyPicky from the tray icon and choose a different one in **Ajustes**.
+
+**The sticker was copied but not pasted.** Windows does not let a normal app type into one running as administrator. Press <kbd>Ctrl</kbd> + <kbd>V</kbd> yourself.
+
+**Why is my GIF not moving in WhatsApp?** WhatsApp for Windows turns a pasted GIF into a still image. StickyPicky cannot change that.
+
+**It says the key is not valid or the limit was reached.** Check the key on the provider's site. The free limit resets with time.
+
+**How do I close it completely?** Right-click the tray icon and choose **Salir**.
+
+**Does it replace my clipboard?** Yes. Pasting a sticker replaces what you had copied.
+
+**Can I search GIPHY in English?** You can type in any language, but the app currently tells GIPHY that the search is in Spanish.
+
+**Does it work on Windows 10, macOS or Linux?** It is made for and tested on Windows 11 only.
+
+## Build from source
+
+You need Node 22, stable Rust and the Visual Studio C++ Build Tools. npm 10 fails to resolve the dependencies, so install with npm 11:
 
 ```powershell
-npx npm@11 install
+git clone https://github.com/felipevogtf/stickypicky.git
+cd stickypicky
+npx npm@11 ci
 npx tauri dev
 ```
 
-| Comando | Para qué |
+| Command | Purpose |
 |---|---|
-| `npm start` | Solo el panel, en el navegador y con datos de ejemplo. Acepta `?state=nokey`, `onekey`, `offline`, `empty` y `nofolder` |
-| `scripts\check.ps1` | Formato, lint, pruebas y build |
-| `npx tauri build --no-bundle` | Ejecutable en `src-tauri\target\release\pegatina.exe` |
+| `npm start` | Only the panel, in a browser with sample data. Accepts `?state=nokey`, `onekey`, `offline`, `empty` and `nofolder` |
+| `scripts\check.ps1` | Format, lint, tests and build. Needs PowerShell 7 |
+| `npx tauri build` | Installer in `src-tauri\target\release\bundle\nsis` |
 
-Con `PEGATINA_TRACE=1`, la versión de desarrollo escribe cuánto tardó en abrirse el panel.
+StickyPicky is built with Rust, Tauri 2 and Angular 21. The structure and the reasons behind it are in [docs/architecture.md](docs/architecture.md).
 
-La estructura y las decisiones están en [docs/arquitectura.md](docs/arquitectura.md).
+Bug reports and pull requests are welcome. Please run `scripts\check.ps1` first.
+
+## License
+
+[MIT](LICENSE) © Felipe Vogt.
+
+StickyPicky is an independent project, not affiliated with KLIPY, GIPHY, WhatsApp, Slack, Discord or Microsoft. Stickers and GIFs belong to their owners, and
+each provider's terms apply to your key.

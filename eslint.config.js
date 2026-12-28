@@ -3,7 +3,7 @@ const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
-const boundaryMessage = 'Respeta los límites entre módulos. Ver docs/arquitectura.md.';
+const boundaryMessage = 'Respeta los límites entre módulos. Ver docs/architecture.md.';
 
 /** @param {string[]} group */
 const forbid = (...group) => ({

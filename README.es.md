@@ -1,0 +1,154 @@
+<p align="center">
+  <img src="docs/images/social-preview.png" alt="StickyPicky, panel de stickers y GIF para Windows 11 que se abre con Win + Shift + punto" width="820">
+</p>
+
+<h1 align="center">StickyPicky: panel rápido de stickers y GIF para Windows 11</h1>
+
+<p align="center">
+  Presiona <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>, elige un sticker o un GIF y queda pegado en el chat donde estabas escribiendo.<br>
+  Como el panel de emojis de Windows, pero con KLIPY, GIPHY y tu propia carpeta de stickers.
+</p>
+
+<p align="center">
+  <a href="https://github.com/felipevogtf/stickypicky/releases">Descargar</a> ·
+  <a href="#configura-klipy-y-giphy">Configurar</a> ·
+  <a href="#preguntas-frecuentes">Preguntas frecuentes</a> ·
+  <a href="README.md">English</a>
+</p>
+
+## Qué hace
+
+- **Se abre donde estés** con un atajo que puedes cambiar, junto al cursor.
+- **Pega por ti** en la app que estabas usando. Nunca presiona `Enter`: nada se envía sin ti.
+- **Stickers y GIF** de KLIPY o GIPHY, con tendencias y búsqueda.
+- **Tus propios stickers:** elige una carpeta con PNG, WebP, GIF o JPG, también con subcarpetas.
+- **Favoritos**, manejo completo con el teclado y temas claro y oscuro.
+- **Liviano:** muestra la ventana en unos 11 ms y oculto usa cerca del 0,4 % de un núcleo. Ver [las mediciones](docs/compatibility.md#performance).
+
+<table>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+        <img src="docs/images/home-light.png" alt="Inicio de StickyPicky con tus stickers y stickers en línea" width="260">
+      </picture><br>Inicio
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/gifs-dark.png">
+        <img src="docs/images/gifs-light.png" alt="Pestaña de GIF con el selector KLIPY y GIPHY" width="260">
+      </picture><br>GIF
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+        <img src="docs/images/settings-light.png" alt="Ajustes con el atajo, la carpeta y las claves" width="260">
+      </picture><br>Ajustes
+    </td>
+  </tr>
+</table>
+
+<sub>Las capturas usan dibujos de ejemplo.</sub>
+
+## Instalación
+
+1. Abre [Releases](https://github.com/felipevogtf/stickypicky/releases) y descarga `StickyPicky_x.y.z_x64-setup.exe`.
+2. Ejecútalo. Se instala solo para tu usuario, sin permisos de administrador.
+3. El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Si confías en el proyecto, elige **Más información** y
+   **Ejecutar de todas formas**. También puedes [compilarlo tú](#compilar).
+4. StickyPicky queda en la bandeja del sistema. Ábrelo con <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>
+
+Para desinstalarlo: **Configuración > Aplicaciones > Aplicaciones instaladas**, en Windows.
+
+## Configura KLIPY y GIPHY
+
+Los stickers y GIF en línea necesitan una clave gratuita tuya. Basta con un buscador, y tu carpeta funciona sin ninguna clave.
+
+| | KLIPY | GIPHY |
+|---|---|---|
+| Dónde pedirla | [partner.klipy.com](https://partner.klipy.com) | [developers.giphy.com](https://developers.giphy.com) |
+| Límite gratuito | 100 llamadas por hora | 100 llamadas por hora |
+| Reutiliza resultados por una hora | Sí | No, sus reglas lo prohíben: unas 50 aperturas por hora |
+
+1. Crea una cuenta en el sitio y, dentro, una app. En GIPHY elige **API**, no SDK.
+2. Copia la clave.
+3. En StickyPicky abre **Ajustes** (el engranaje), pégala en **Clave de KLIPY** o **Clave de GIPHY** y presiona **Guardar**.
+
+Con las dos claves aparece un selector KLIPY / GIPHY en las pestañas Stickers y GIF.
+
+### Otros ajustes
+
+| Ajuste | Qué hace |
+|---|---|
+| Atajo para abrir | Presiona **Cambiar** y luego las teclas nuevas. Necesita `Win` o `Alt`, o `Ctrl` con `Shift` |
+| Tu carpeta de stickers | Muestra tus imágenes en **Míos** y en Inicio |
+| Iniciar con Windows | Abre StickyPicky en la bandeja al iniciar sesión |
+
+## Atajos de teclado
+
+| Tecla | Qué hace |
+|---|---|
+| <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> | Abre el panel |
+| Flechas | Mueven la selección |
+| <kbd>Enter</kbd> o clic | Pega |
+| <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Solo copia |
+| <kbd>Ctrl</kbd> + <kbd>D</kbd> | Agrega o quita de favoritos |
+| <kbd>Ctrl</kbd> + <kbd>Tab</kbd> | Cambia de pestaña |
+| <kbd>Esc</kbd> | Borra la búsqueda o cierra el panel |
+
+## ¿Funciona con WhatsApp, Slack y Discord?
+
+Las apps no ofrecen una forma oficial de pegar un sticker nativo: cada una lo recibe como imagen o archivo.
+
+| App | Sticker fijo | Sticker animado o GIF |
+|---|---|---|
+| WhatsApp de escritorio | Llega como imagen | **Llega como imagen fija**, sin animación |
+| Slack de escritorio | Se adjunta como imagen | Se adjunta como GIF; falta confirmar la animación al enviarlo |
+| Discord | Sin probar | Sin probar |
+
+Otras apps que aceptan imágenes pegadas también deberían funcionar. Más detalles, en inglés, en [docs/compatibility.md](docs/compatibility.md).
+
+## Privacidad
+
+- Sin cuenta, sin telemetría y sin servidor nuestro.
+- Tus búsquedas van directo desde tu PC al buscador que elegiste, con tu clave. Las vistas previas se cargan desde sus servidores.
+- Las claves se guardan en el Administrador de credenciales de Windows, nunca en un archivo de texto.
+- Los ajustes y favoritos quedan en tu PC. De un favorito de KLIPY o GIPHY se guarda solo su identificador.
+- Para pegar un animado se crea un archivo temporal, que se borra después de unos 5 minutos.
+
+## Preguntas frecuentes
+
+**El atajo no hace nada.** Puede que otra app lo use. Abre StickyPicky desde la bandeja y elige otro en **Ajustes**.
+
+**El sticker se copió, pero no se pegó.** Windows no permite que una app normal escriba en otra abierta como administrador. Presiona <kbd>Ctrl</kbd> + <kbd>V</kbd>.
+
+**¿Por qué mi GIF no se mueve en WhatsApp?** WhatsApp para Windows convierte el GIF pegado en una imagen fija. StickyPicky no puede cambiarlo.
+
+**Dice que la clave no es válida o que se alcanzó el límite.** Revisa la clave en el sitio del buscador. El límite gratuito se renueva con el tiempo.
+
+**¿Cómo la cierro del todo?** Clic derecho en el ícono de la bandeja y **Salir**.
+
+**¿Reemplaza lo que tenía copiado?** Sí, pegar un sticker reemplaza el portapapeles.
+
+**¿Funciona en Windows 10, macOS o Linux?** Está hecha y probada solo para Windows 11.
+
+## Compilar
+
+Necesitas Node 22, Rust estable y las Build Tools de C++ de Visual Studio. npm 10 falla al resolver las dependencias, así que instala con npm 11:
+
+```powershell
+git clone https://github.com/felipevogtf/stickypicky.git
+cd stickypicky
+npx npm@11 ci
+npx tauri dev
+```
+
+`npx tauri build` deja el instalador en `src-tauri\target\release\bundle\nsis`, y `scripts\check.ps1` corre todas las revisiones (necesita PowerShell 7).
+La estructura del código está explicada, en inglés, en [docs/architecture.md](docs/architecture.md).
+
+## Licencia
+
+[MIT](LICENSE) © Felipe Vogt.
+
+StickyPicky es un proyecto independiente, sin relación con KLIPY, GIPHY, WhatsApp, Slack, Discord ni Microsoft. Los stickers y GIF son de sus dueños, y tu
+clave queda sujeta a las condiciones de cada buscador.

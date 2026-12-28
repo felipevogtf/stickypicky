@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The tag must match the app version
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME, app $version" }
+      - run: npx --yes npm@11 ci
+      - run: npx tauri build
+      - name: Leave the installer in a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          $notes = "StickyPicky for Windows 11. Download ``$($setup.Name)`` and run it. The installer is not code-signed, so Windows may ask you to confirm.`n`nSHA-256: ``$hash``"
+          gh release create $env:GITHUB_REF_NAME $setup --draft --title "StickyPicky $env:GITHUB_REF_NAME" --notes $notes

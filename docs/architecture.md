@@ -1,0 +1,62 @@
+# Architecture
+
+Tauri 2. Rust does everything that touches the system; Angular draws the panel. The panel never touches the disk, the network or the clipboard: it asks through
+the commands in `src-tauri/src/commands.rs`. The one exception is previews, which load from the provider's image servers allowed by the content security policy.
+
+| Folder | Responsibility | Must not use |
+|---|---|---|
+| `src-tauri/src/domain` | Types, errors and paste rules | Tauri, Windows, network, disk |
+| `src-tauri/src/providers` | Where stickers come from: local folder, KLIPY and GIPHY. `web.rs` is what the last two share | Tauri, window, clipboard |
+| `src-tauri/src/storage` | Settings, favorites and keys | Tauri |
+| `src-tauri/src/platform` | Shortcut, window, focus, clipboard, pasting and tray | `providers`, `storage` |
+| `src-tauri/src/commands.rs` | Joins everything; the only part the panel can see | |
+| `src/app/core` | Command client and types | `features` |
+| `src/app/features/*` | Screens | Another `feature`, `@tauri-apps/api` directly |
+
+## Contract
+
+Types live in `src/app/core/models.ts` and are serialized in camelCase. Commands fail with `AppError { code, message }`.
+
+| Command | Arguments | Returns |
+|---|---|---|
+| `list_local` | `query` | `Sticker[]` |
+| `search_online` | `source`: `klipy` or `giphy` (stickers), `klipyGif` or `giphyGif`; `query` (empty = trending); `page` from 1; `perPage` from 8 to 50 | `StickerPage` |
+| `list_favorites` | | `Favorites`: the local ones and, for each online source with favorites, its items or its error |
+| `set_favorite` | `source`, `id`, `favorite` | |
+| `use_sticker` | `source`, `id`, `mode`: `paste` or `copy` | |
+| `get_settings` | | `Settings` |
+| `set_shortcut` | `shortcut` | `Settings` |
+| `choose_folder` | | `Settings` (unchanged if cancelled) |
+| `set_autostart` | `enabled` | `Settings` |
+| `set_key` | `provider`: `klipy` or `giphy`, `key` (empty = delete it) | `Settings` |
+| `set_provider` | `provider` | `Settings` |
+| `hide_panel` | | |
+
+Events from Rust to the panel: `panel-shown` (go back to a home without a search, focus the search box and reload) and `open-settings`.
+
+## Decisions
+
+- **`use_sticker` takes an identifier, not a URL or a path.** The panel cannot make Rust download or open anything it wants.
+- **Paste order:** copy, hide the panel, give focus back, check it, and only then send `Ctrl + V`. If focus did not return, the panel comes back with the
+  `copiedOnly` error, without emitting `panel-shown`, to avoid reloading. The same happens if the target app runs as administrator, because Windows drops the
+  keys silently. `Enter` is never sent.
+- **A sticker is only delivered in the same panel opening where it was chosen.** If the panel is closed, opened again or another sticker is chosen during the
+  download, nothing is copied or pasted. The last choice always wins.
+- **Focus does not leave the panel while `Enter` or the mouse button is held:** a repeated `Enter` would reach the chat and send the message. It waits up to 1 s;
+  if still held, `copiedOnly` with the panel in view.
+- **The global shortcut needs `Win` or `Alt`, or `Ctrl` with `Shift`.** `Ctrl` with a single key would break the shortcuts of every app, including paste.
+- **Still images over 40 megapixels are rejected** before decoding, and EXIF orientation is respected.
+- **Settings and favorites** are `settings.json` and `favorites.json` in the app's configuration folder. They are written atomically; a damaged file is renamed to
+  `.bak`. If saving fails, the command fails and memory keeps what is on disk.
+- **Still image:** copied as `PNG` and `CF_DIBV5`. **Animated:** as a file (`CF_HDROP`), because a bitmap has no frames.
+- **KLIPY forbids storing copies, and reordering, filtering or mixing its results.** Favorites save only the identifier, its grids are separate, and the
+  temporary file used to paste an animation is removed on its own. On the home tab each catalog has its section and is requested with `perPage` 8, exactly what is
+  shown, so nothing KLIPY returns is cut. Rules: https://docs.klipy.com/integration-requirements
+- **GIPHY also forbids storing its responses.** The panel forgets them at every opening, and Rust only knows the last list of each catalog, to paste without another
+  call. Its favorites are requested every time. Rules: https://developers.giphy.com/docs/api/#best-practices
+- **One provider at a time.** Both forbid mixing results in the same grid, and asking both would spend twice the calls. `Settings.provider` is the one in use: the
+  chosen one, unless only the other has a key.
+- **Keys** live in Windows Credential Manager. They travel in each API's URL, so no error or log may include the URL.
+- **While the panel is hidden, WebView2 is suspended** and set to low memory use (`platform/window.rs`). Otherwise animations would keep using the CPU.
+
+With `STICKYPICKY_TRACE=1`, the development version prints how long the panel took to open.

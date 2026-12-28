@@ -1,0 +1,46 @@
+# Compatibility and performance
+
+## Paste results
+
+Tested on Windows 11 on December 24 and 28, 2026. Nothing was sent: these are the results in the message box, before sending.
+
+| App | PNG | GIF |
+|---|---|---|
+| WhatsApp (desktop) | Opens the image editor and keeps transparency. Arrives as an image, not as a sticker | Opens the image editor and stays **still**, on one frame |
+| Slack (desktop) | Attached, with transparency | Attached. Animation after sending is not confirmed |
+| Discord | Not tested | Not tested |
+
+- In WhatsApp, both a two-frame test GIF and a real GIPHY GIF chosen in the panel stay still.
+- A 3-second MP4 copied as a file reaches WhatsApp with a player, as a video. WhatsApp does not offer to send it as a GIF.
+- WhatsApp was tested with the full app. Slack was tested with `cargo run --example paste_probe -- png` (or `gif`) and `Ctrl + V`.
+
+## Known limits
+
+- Pasting replaces the clipboard.
+- In programs running as administrator, the sticker is only copied.
+- An animated sticker from KLIPY or GIPHY that was copied but not pasted stops being available after 5 minutes.
+- With "Animation effects" turned off in Windows, animated stickers still move inside the panel.
+- Still images over 40 megapixels and online files over 15 MB are rejected. The folder shows up to 5,000 images.
+
+## Holding Enter
+
+With a test window behind the panel, to make sure a held `Enter` never sends the message:
+
+| `Enter` held for | `Enter` presses that reach the other app | Result |
+|---|---|---|
+| 80 ms | 0 | Pastes |
+| 700 ms | 0 | Pastes on release |
+| 1500 ms | 0 | Does not paste; the panel stays open and the sticker is copied |
+
+## Performance
+
+8 openings, from the key press to the visible window. This measures when Windows shows the window, not when every image finishes drawing.
+
+| | Result |
+|---|---|
+| Opening, median and maximum | 11.1 and 12.7 ms |
+| Open, share of one core | 17.3 %, with 16 animations on screen |
+| Hidden, share of one core | 0.4 % |
+| Hidden, private RAM | 29 MB |
+
+Measured on December 24, 2026 at commit `fe2b24d`, before GIPHY was added, on a PC with 24 threads and for 10 to 15 seconds per state.
