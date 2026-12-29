@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-<sub>Screenshots use sample drawings. The interface is in Spanish only for now.</sub>
+<sub>Screenshots use sample images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT), CC0 photos from [Wikimedia Commons](https://commons.wikimedia.org) and the author's cat. The interface is in Spanish only for now.</sub>
 
 ## Install
 

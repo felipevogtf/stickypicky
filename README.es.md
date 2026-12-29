@@ -48,7 +48,7 @@
   </tr>
 </table>
 
-<sub>Las capturas usan dibujos de ejemplo.</sub>
+<sub>Las capturas usan imágenes de ejemplo: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (MIT), fotos CC0 de [Wikimedia Commons](https://commons.wikimedia.org) y el gato del autor.</sub>
 
 ## Instalación
 
