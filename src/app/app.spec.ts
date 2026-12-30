@@ -11,6 +11,7 @@ const settings: Settings = {
   hasKlipyKey: false,
   hasGiphyKey: false,
   ownKlipyKey: false,
+  accent: '#3f3f3f',
   provider: 'klipy',
 };
 
@@ -108,6 +109,11 @@ describe('App', () => {
       expect(behind.contains(document.activeElement)).toBe(true);
     });
 
+    it('takes the accent color of Windows', () => {
+      const root = document.documentElement.style;
+      expect(root.getPropertyValue('--windows-accent')).toBe('#3f3f3f');
+    });
+
     it('goes back to the search box', async () => {
       find('app-maker [aria-label="Volver"]').click();
       await settle();
@@ -124,7 +130,7 @@ describe('App', () => {
       expect(maker()).toBeNull();
       expect(find('#tab-mine').getAttribute('aria-selected')).toBe('true');
       expect(api.listLocal.mock.calls.length).toBeGreaterThan(calls);
-      expect(find('.notice').textContent).toBe('Sticker guardado');
+      expect(find('.notice').textContent!.trim()).toBe('Sticker guardado');
       expect(document.activeElement).toBe(searchBox());
     });
 

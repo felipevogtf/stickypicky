@@ -44,7 +44,12 @@
     (pointercancel)="cancelStroke()"
   >
     <div class="fit">
-      <canvas #view role="img" aria-label="Imagen del sticker"></canvas>
+      <canvas
+        #view
+        [class.removing]="removing()"
+        role="img"
+        aria-label="Imagen del sticker"
+      ></canvas>
       @if (size(); as size) {
         <svg [attr.viewBox]="'0 0 ' + size.width + ' ' + size.height" aria-hidden="true">
           <path class="halo" [attr.d]="outline()" />
@@ -55,11 +60,29 @@
   </div>
 
   <div class="tools" role="group" aria-label="Herramientas">
-    <button type="button" [attr.aria-disabled]="removing()" (click)="removeBackground()">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m4 20 11-11m2-6v4m-2-2h4m1 6v4m-2-2h4M8 4v3M6.5 5.5h3" />
-      </svg>
-      <span>Automático</span>
+    <!-- A fixed name: the live region says how it goes. -->
+    <button
+      type="button"
+      aria-label="Automático"
+      [class.busy]="removing()"
+      [class.done]="removed()"
+      [attr.aria-disabled]="removing()"
+      (click)="removeBackground()"
+    >
+      @if (removing()) {
+        <svg class="spin" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a9 9 0 1 0 9 9" />
+        </svg>
+        <span>Quitando…</span>
+      } @else if (removed()) {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 5 5 9-11" /></svg>
+        <span>Listo</span>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m4 20 11-11m2-6v4m-2-2h4m1 6v4m-2-2h4M8 4v3M6.5 5.5h3" />
+        </svg>
+        <span>Automático</span>
+      }
     </button>
     @for (item of tools; track item.id) {
       <button
@@ -91,6 +114,13 @@
 </div>
 
 @if (message()) {
-  <p class="notice" aria-hidden="true">{{ message() }}</p>
+  <p class="notice" aria-hidden="true">
+    @if (message() !== discard) {
+      <svg viewBox="0 0 24 24">
+        <path d="M12 7v6m0 3.5v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18" />
+      </svg>
+    }
+    {{ message() }}
+  </p>
 }
 <p class="sr-only" aria-live="polite">{{ message() || outcome() }}</p>

@@ -3,6 +3,7 @@ import {
   Component,
   Injector,
   afterNextRender,
+  effect,
   inject,
   signal,
   viewChild,
@@ -51,7 +52,12 @@ export class App {
   protected readonly making = signal<{ image: Blob | null } | null>(null);
 
   constructor() {
-    void inject(SettingsStore).load();
+    const store = inject(SettingsStore);
+    effect(() => {
+      const accent = store.settings()?.accent;
+      if (accent) document.documentElement.style.setProperty('--windows-accent', accent);
+    });
+    void store.load();
     const api = inject(StickerApi);
     // Every opening starts on the stickers; the tray sends `open-settings` right after showing.
     void api.onPanelShown(() => this.closeSettings());

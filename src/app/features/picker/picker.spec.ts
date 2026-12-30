@@ -20,6 +20,7 @@ const settings: Settings = {
   hasKlipyKey: true,
   hasGiphyKey: false,
   ownKlipyKey: false,
+  accent: '#0078d4',
   provider: 'klipy',
 };
 const bothKeys: Settings = { ...settings, hasGiphyKey: true };

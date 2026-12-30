@@ -39,7 +39,9 @@ const CUTOUT_SIDE = 320;
 /** A selection narrower than this on screen is a slip of the hand. */
 const MIN_SELECTION = 8;
 const UNREADABLE = 'No se pudo leer la imagen.';
-const DISCARD = 'Presiona Esc otra vez para descartar la imagen.';
+const DISCARD = '¿Descartar imagen? Esc';
+/** How long the automatic button says that it is done. */
+const DONE_MS = 1000;
 
 /** Resizes `target` and fills it with a part of `source`. */
 function draw(
@@ -113,6 +115,9 @@ export class Maker {
   protected readonly dragging = signal(false);
   protected readonly saving = signal(false);
   protected readonly removing = signal(false);
+  /** For a moment after removing the background. */
+  protected readonly removed = signal(false);
+  protected readonly discard = DISCARD;
   /** What the pointer has drawn, in image pixels. */
   private readonly stroke = signal<Point[]>([]);
   protected readonly outline = computed(() => {
@@ -127,11 +132,13 @@ export class Maker {
   private pointer: number | null = null;
   private latestLoad = 0;
   private closed = false;
+  private doneTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     void this.keepOpen(true);
     inject(DestroyRef).onDestroy(() => {
       this.closed = true;
+      clearTimeout(this.doneTimer);
       this.latestLoad++;
       void this.keepOpen(false);
     });
@@ -232,7 +239,8 @@ export class Maker {
     const request = this.latestLoad;
     const view = this.view().nativeElement;
     this.removing.set(true);
-    this.message.set('Quitando el fondo…');
+    this.message.set('');
+    this.outcome.set('Quitando el fondo…');
     try {
       const small = copy(view, whole(view), { width: CUTOUT_SIDE, height: CUTOUT_SIDE });
       const context = small.getContext('2d')!;
@@ -245,12 +253,17 @@ export class Maker {
       if (request === this.latestLoad) {
         this.keep((view) => view.drawImage(mask, 0, 0, view.canvas.width, view.canvas.height));
         this.changed.set(true);
-        this.message.set('');
         this.outcome.set('Fondo quitado.');
+        clearTimeout(this.doneTimer);
+        this.removed.set(true);
+        this.doneTimer = setTimeout(() => this.removed.set(false), DONE_MS);
       }
       mask.close();
     } catch (error) {
-      if (request === this.latestLoad) this.message.set(errorText(error as AppError));
+      if (request === this.latestLoad) {
+        this.outcome.set('');
+        this.message.set(errorText(error as AppError));
+      }
     } finally {
       this.removing.set(false);
     }

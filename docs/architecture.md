@@ -67,6 +67,8 @@ Events from Rust to the panel: `panel-shown` (go back to a home without a search
   the answer as a mask, so the picture keeps its detail.
 - **A saved sticker never replaces a file.** Rust cleans the name and checks the PNG, because the panel is not trusted. A repeated name gets a number.
 - **The panel stays open while a sticker is being made** (`keep_open`), because dragging a picture takes the focus away. The shortcut still hides and shows it, with the picture kept.
+- **The accent color comes from Rust** (`Settings.accent`, read at each opening), because the WebView always answers blue to CSS `AccentColor`. Light and dark need nothing: `prefers-color-scheme` follows the
+  app mode of Windows.
 - **`dragDropEnabled` is off** because Windows otherwise keeps dropped files from the page. The panel refuses files dropped outside the maker.
 - **The user's keys** live in Windows Credential Manager. Keys travel in each API's URL, so no error or log may include the URL.
 - **While the panel is hidden, WebView2 is suspended** and set to low memory use (`platform/window.rs`). Otherwise animations would keep using the CPU.

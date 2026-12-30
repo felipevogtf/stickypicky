@@ -10,18 +10,21 @@
   --muted: light-dark(#4f4f55, #c4c4ca);
   --line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 10%));
   --border: light-dark(#7f7f86, #8c8c94);
-  /* The Windows accent hue, with a lightness that stays readable whatever the hue. */
+  /* `App` puts the real one: the WebView answers this same blue whatever Windows has. */
+  --windows-accent: #0078d4;
+  /* Its hue, with a lightness that stays readable whatever the hue. */
   --accent: light-dark(
-    oklch(from AccentColor 0.39 min(c, 0.14) h),
-    oklch(from AccentColor 0.85 min(c, 0.09) h)
+    oklch(from var(--windows-accent) 0.39 min(c, 0.14) h),
+    oklch(from var(--windows-accent) 0.85 min(c, 0.09) h)
   );
   --on-accent: light-dark(#ffffff, #16161a);
   --selected: color-mix(in srgb, var(--accent) 12%, transparent);
   --danger: light-dark(#a3201a, #ffb4ab);
+  --success: light-dark(#1c6430, #a3dfb1);
 }
 
-/* A WebView2 too old to know the Windows accent gets a fixed blue. */
-@supports not (color: oklch(from AccentColor l c h)) {
+/* A WebView2 too old to work out the accent gets a fixed blue. */
+@supports not (color: oklch(from red l c h)) {
   :root {
     --accent: light-dark(#004a94, #a3cdff);
   }
@@ -113,6 +116,47 @@ input[role='combobox']:focus-visible {
 
   &:focus-visible {
     outline-offset: 2px;
+  }
+}
+
+/* Says what happened without covering the panel; a screen reader gets it from a live region. */
+.notice {
+  position: absolute;
+  inset: auto 14px 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 14px;
+  /* Seen only in high contrast. */
+  border: 1px solid transparent;
+  border-radius: 17px;
+  background: var(--text);
+  color: light-dark(#ffffff, #16161a);
+  font-size: 12px;
+  pointer-events: none;
+
+  svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
   }
 }
 

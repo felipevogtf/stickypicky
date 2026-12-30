@@ -1,7 +1,7 @@
 import { Backend } from './backend';
 import { AppError, OnlineSource, Provider, Settings, Sticker, StickerSource } from './models';
 
-/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state. */
+/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state, `?accent=` a color. */
 const state = new URLSearchParams(globalThis.location?.search ?? '').get('state');
 const favorites = new Set([
   'local:1',
@@ -21,6 +21,7 @@ let settings: Settings = {
   hasKlipyKey: state !== 'nokey',
   hasGiphyKey: state !== 'nokey' && state !== 'onekey',
   ownKlipyKey: false,
+  accent: new URLSearchParams(globalThis.location?.search ?? '').get('accent') ?? '#0078d4',
   provider: 'klipy',
 };
 

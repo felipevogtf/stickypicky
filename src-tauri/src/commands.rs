@@ -17,7 +17,7 @@ use crate::domain::{
     Sticker, StickerPage, StickerSource, UseMode,
 };
 use crate::platform::focus::{self, FocusTarget};
-use crate::platform::{clipboard, cutout, hotkey, paste, tray, window};
+use crate::platform::{accent, clipboard, cutout, hotkey, paste, tray, window};
 use crate::providers::giphy::Giphy;
 use crate::providers::klipy::Klipy;
 use crate::providers::{local, still, temp};
@@ -413,6 +413,7 @@ pub fn get_settings(app: AppHandle) -> Settings {
         has_giphy_key,
         own_klipy_key: own_key(Provider::Klipy).is_ok_and(|key| key.is_some()),
         provider: provider_in_use(chosen, has_klipy_key, has_giphy_key),
+        accent: accent::color(),
     }
 }
 

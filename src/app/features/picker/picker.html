@@ -116,6 +116,22 @@
 </div>
 
 @if (preparing() || notice()) {
-  <p class="notice" aria-hidden="true">{{ preparing() ? 'Preparando…' : notice() }}</p>
+  <p class="notice" aria-hidden="true">
+    @if (preparing()) {
+      <svg class="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
+      Preparando…
+    } @else {
+      <svg viewBox="0 0 24 24">
+        <path
+          [attr.d]="
+            noticeFailed()
+              ? 'M12 7v6m0 3.5v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18'
+              : 'm5 12.5 5 5 9-11'
+          "
+        />
+      </svg>
+      {{ notice() }}
+    }
+  </p>
 }
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>

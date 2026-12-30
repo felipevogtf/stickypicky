@@ -238,6 +238,8 @@ describe('Maker', () => {
     button('Automático').click();
     await drag([100, 100], [300, 300]);
     expect(message()).toBe('Quitando el fondo…');
+    expect(button('Automático').textContent!.trim()).toBe('Quitando…');
+    expect(host.querySelector('.notice')).toBeNull();
     expect(context.fill).not.toHaveBeenCalled();
     const mask = bitmap(320, 320);
     decode.mockResolvedValueOnce(mask);
@@ -246,6 +248,7 @@ describe('Maker', () => {
     expect(api.cutOut.mock.calls).toEqual([[PNG]]);
     expect(context.drawImage.mock.lastCall).toEqual([mask, 0, 0, 1024, 512]);
     expect([message(), mask.close.mock.calls.length]).toEqual(['Fondo quitado.', 1]);
+    expect(button('Automático').textContent!.trim()).toBe('Listo');
     button('Deshacer').click();
     await settle();
     expect(button('Deshacer')).toBeUndefined();
@@ -277,7 +280,7 @@ describe('Maker', () => {
     escape();
     await settle();
     expect(back).not.toHaveBeenCalled();
-    expect(message()).toBe('Presiona Esc otra vez para descartar la imagen.');
+    expect(message()).toBe('¿Descartar imagen? Esc');
     escape();
     expect(back).toHaveBeenCalledTimes(1);
   });

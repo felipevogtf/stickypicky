@@ -16,6 +16,8 @@ pub struct Settings {
     pub own_klipy_key: bool,
     /// The one to search in.
     pub provider: Provider,
+    /// The accent color of Windows, as `#rrggbb`.
+    pub accent: String,
 }
 
 /// The chosen provider, unless only the other one has a key.
@@ -57,6 +59,7 @@ mod tests {
             has_giphy_key: true,
             own_klipy_key: false,
             provider: Provider::Giphy,
+            accent: "#0078d4".into(),
         };
         assert_eq!(
             serde_json::to_value(settings)?,
@@ -68,7 +71,8 @@ mod tests {
                 "hasKlipyKey": false,
                 "hasGiphyKey": true,
                 "ownKlipyKey": false,
-                "provider": "giphy"
+                "provider": "giphy",
+                "accent": "#0078d4"
             })
         );
         Ok(())

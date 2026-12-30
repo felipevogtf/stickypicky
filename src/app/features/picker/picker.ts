@@ -161,6 +161,7 @@ export class Picker {
     computation: () => null,
   });
   protected readonly notice = signal('');
+  protected readonly noticeFailed = signal(false);
   private readonly favorites = signal<Favorites | null>(null);
   private noticeTimer?: ReturnType<typeof setTimeout>;
   private favoritesRequest = 0;
@@ -339,7 +340,7 @@ export class Picker {
     if (!image || data?.getData('text/plain')) return;
     event.preventDefault();
     if (this.folder()) this.makerRequested.emit(image);
-    else this.showNotice('Elige una carpeta para crear stickers.');
+    else this.showNotice('Elige una carpeta para crear stickers.', true);
   }
 
   protected onInput(value: string): void {
@@ -713,13 +714,16 @@ export class Picker {
     return { text: errorText(error), action: { label: 'Reintentar', run: retry } };
   }
 
-  private report(error: unknown): void {
-    this.showNotice(errorText(error as AppError));
+  private report(thrown: unknown): void {
+    const error = thrown as AppError;
+    // That one is on the clipboard: it only needs one more step.
+    this.showNotice(errorText(error), error.code !== 'copiedOnly');
   }
 
-  private showNotice(text: string): void {
+  private showNotice(text: string, failed = false): void {
     clearTimeout(this.noticeTimer);
     this.notice.set(text);
+    this.noticeFailed.set(failed);
     this.noticeTimer = setTimeout(() => this.notice.set(''), NOTICE_MS);
   }
 }

@@ -101,6 +101,11 @@ svg {
 
   canvas {
     object-fit: contain;
+    transition: opacity 150ms;
+
+    &.removing {
+      opacity: 0.4;
+    }
   }
 }
 
@@ -148,12 +153,27 @@ svg {
       background: var(--hover);
     }
 
+    &.busy {
+      background: var(--selected);
+      color: var(--accent);
+    }
+
+    &.done {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+
     &[aria-pressed='true'] {
       background: var(--selected);
       color: var(--accent);
       font-weight: 600;
     }
   }
+}
+
+/* At the foot of the picture, above the tools and the name. */
+.notice {
+  inset-block-end: 106px;
 }
 
 form {
@@ -170,18 +190,6 @@ form {
     background: var(--surface);
     color: inherit;
   }
-}
-
-.notice {
-  position: absolute;
-  inset: 76px 24px auto;
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--solid);
-  text-align: center;
-  pointer-events: none;
 }
 
 @media (forced-colors: active) {
