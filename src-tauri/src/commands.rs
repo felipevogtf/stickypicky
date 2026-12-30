@@ -1,9 +1,13 @@
 //! The only surface the panel can see.
 
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use image::ImageFormat;
+use tauri::ipc::Response;
+use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
@@ -13,7 +17,7 @@ use crate::domain::{
     Sticker, StickerPage, StickerSource, UseMode,
 };
 use crate::platform::focus::{self, FocusTarget};
-use crate::platform::{clipboard, hotkey, paste, tray, window};
+use crate::platform::{clipboard, cutout, hotkey, paste, tray, window};
 use crate::providers::giphy::Giphy;
 use crate::providers::klipy::Klipy;
 use crate::providers::{local, still, temp};
@@ -266,6 +270,26 @@ pub async fn save_sticker(app: AppHandle, name: String, png: Vec<u8>) -> Result<
     blocking(move || {
         let library = app.state::<Library>();
         local::save(library.folder().as_deref(), &name, &png)
+    })
+    .await
+}
+
+/// The picture without its background, as a PNG of the same size.
+#[tauri::command]
+pub async fn cut_out(app: AppHandle, png: Vec<u8>) -> Result<Response, AppError> {
+    const FAILED: &str = "No se pudo quitar el fondo. Usa Lápiz o Marco.";
+    blocking(move || {
+        let model = app
+            .path()
+            .resolve("models/u2netp.onnx", BaseDirectory::Resource)
+            .map_err(|error| unexpected(FAILED, error))?;
+        let mut image = still::decode(&png)?;
+        cutout::remove_background(&model, &mut image).map_err(|error| unexpected(FAILED, error))?;
+        let mut png = Cursor::new(Vec::new());
+        image
+            .write_to(&mut png, ImageFormat::Png)
+            .map_err(|error| unexpected(FAILED, error))?;
+        Ok(Response::new(png.into_inner()))
     })
     .await
 }

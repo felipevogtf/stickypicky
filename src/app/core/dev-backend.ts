@@ -87,6 +87,14 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     saved.unshift(added);
     return added;
   },
+  // Keeps a circle, whatever the picture is.
+  cut_out: async () => {
+    const canvas = new OffscreenCanvas(320, 320);
+    const context = canvas.getContext('2d')!;
+    context.arc(160, 160, 150, 0, 2 * Math.PI);
+    context.fill();
+    return (await canvas.convertToBlob()).arrayBuffer();
+  },
   keep_open: () => undefined,
   search_online: ({ source, page, perPage }) => {
     if (state === 'offline') fail('offline');

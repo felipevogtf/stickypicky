@@ -10,7 +10,7 @@
       class="icon undo"
       aria-label="Deshacer"
       title="Deshacer"
-      (click)="restore()"
+      (click)="undo()"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10" />
@@ -55,6 +55,12 @@
   </div>
 
   <div class="tools" role="group" aria-label="Herramientas">
+    <button type="button" [attr.aria-disabled]="removing()" (click)="removeBackground()">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m4 20 11-11m2-6v4m-2-2h4m1 6v4m-2-2h4M8 4v3M6.5 5.5h3" />
+      </svg>
+      <span>Automático</span>
+    </button>
     @for (item of tools; track item.id) {
       <button
         #toolButton

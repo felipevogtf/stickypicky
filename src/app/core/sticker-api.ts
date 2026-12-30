@@ -64,6 +64,10 @@ export class StickerApi {
   saveSticker(name: string, png: Uint8Array) {
     return this.call<Sticker>('save_sticker', { name, png: Array.from(png) });
   }
+  /** The picture without its background, as a PNG of the same size. Send it small. */
+  cutOut(png: Uint8Array) {
+    return this.call<ArrayBuffer>('cut_out', { png: Array.from(png) });
+  }
   /** While true, the panel does not hide when it loses the focus. */
   keepOpen(open: boolean) {
     return this.call<void>('keep_open', { open });

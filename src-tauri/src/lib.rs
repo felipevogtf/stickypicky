@@ -110,6 +110,7 @@ pub fn run() -> tauri::Result<()> {
             commands::set_key,
             commands::set_provider,
             commands::save_sticker,
+            commands::cut_out,
             commands::keep_open,
             commands::hide_panel,
         ])

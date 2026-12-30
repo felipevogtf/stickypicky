@@ -34,6 +34,8 @@ type Tool = 'pencil' | 'frame';
 const WORKING_SIDE = 1024;
 /** Longer side of the saved sticker. */
 const STICKER_SIDE = 512;
+/** What the automatic cut looks at: more would not make it better. */
+const CUTOUT_SIDE = 320;
 /** A selection narrower than this on screen is a slip of the hand. */
 const MIN_SELECTION = 8;
 const UNREADABLE = 'No se pudo leer la imagen.';
@@ -55,6 +57,15 @@ function draw(
 
 const copy = (source: CanvasImageSource, from: Rect, size?: Size) =>
   draw(document.createElement('canvas'), source, from, size);
+
+async function toPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+  if (!blob) {
+    const error: AppError = { code: 'unexpected', message: 'No se pudo preparar la imagen.' };
+    throw error;
+  }
+  return new Uint8Array(await blob.arrayBuffer());
+}
 
 @Component({
   selector: 'app-maker',
@@ -98,6 +109,7 @@ export class Maker {
   protected readonly message = signal('');
   protected readonly dragging = signal(false);
   protected readonly saving = signal(false);
+  protected readonly removing = signal(false);
   /** What the pointer has drawn, in image pixels. */
   private readonly stroke = signal<Point[]>([]);
   protected readonly outline = computed(() => {
@@ -174,7 +186,7 @@ export class Maker {
   }
 
   protected onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || this.pointer !== null) return;
+    if (event.button !== 0 || this.pointer !== null || this.removing()) return;
     event.preventDefault();
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
     this.pointer = event.pointerId;
@@ -203,8 +215,41 @@ export class Maker {
     this.stroke.set([]);
   }
 
+  /** Removes the background of what is on screen. */
+  protected async removeBackground(): Promise<void> {
+    if (this.removing() || this.saving() || this.pointer !== null) return;
+    const request = this.latestLoad;
+    const view = this.view().nativeElement;
+    this.removing.set(true);
+    this.message.set('Quitando el fondo…');
+    try {
+      const small = copy(view, whole(view), { width: CUTOUT_SIDE, height: CUTOUT_SIDE });
+      const context = small.getContext('2d')!;
+      // Without transparency, what comes back is only the mask.
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, CUTOUT_SIDE, CUTOUT_SIDE);
+      const mask = await createImageBitmap(new Blob([await this.api.cutOut(await toPng(small))]));
+      // Another picture arrived, or the maker was closed.
+      if (request === this.latestLoad) {
+        this.keep((view) => view.drawImage(mask, 0, 0, view.canvas.width, view.canvas.height));
+        this.changed.set(true);
+        this.message.set('');
+      }
+      mask.close();
+    } catch (error) {
+      if (request === this.latestLoad) this.message.set(errorText(error as AppError));
+    } finally {
+      this.removing.set(false);
+    }
+  }
+
+  protected undo(): void {
+    if (!this.removing()) this.restore();
+  }
+
   /** Shows the picture as it was loaded. */
-  protected restore(): void {
+  private restore(): void {
     const original = this.original!;
     // The undo button goes away with the changes, and must not take the focus with it.
     if (document.activeElement && document.activeElement === this.undoButton()?.nativeElement) {
@@ -221,11 +266,11 @@ export class Maker {
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.size() || this.saving()) return;
+    if (!this.size() || this.saving() || this.removing()) return;
     this.saving.set(true);
     this.message.set('');
     try {
-      const png = await this.toPng();
+      const png = await this.sticker();
       if (!png) {
         this.message.set('No queda nada que guardar.');
         return;
@@ -293,31 +338,31 @@ export class Maker {
       draw(view, part, whole(part));
       this.size.set(whole(part));
     } else {
-      const context = view.getContext('2d')!;
-      context.save();
-      // Keeps only what is inside the outline.
-      context.globalCompositeOperation = 'destination-in';
-      context.beginPath();
-      for (const { x, y } of points) context.lineTo(x, y);
-      context.fill();
-      context.restore();
+      this.keep((context) => {
+        context.beginPath();
+        for (const { x, y } of points) context.lineTo(x, y);
+        context.fill();
+      });
     }
     this.changed.set(true);
   }
 
+  /** Makes transparent all that `shape` does not paint. */
+  private keep(shape: (context: CanvasRenderingContext2D) => void): void {
+    const context = this.view().nativeElement.getContext('2d')!;
+    context.save();
+    context.globalCompositeOperation = 'destination-in';
+    shape(context);
+    context.restore();
+  }
+
   /** Without its transparent borders, or `null` when nothing is left. */
-  private async toPng(): Promise<Uint8Array | null> {
+  private async sticker(): Promise<Uint8Array | null> {
     const view = this.view().nativeElement;
     const { data } = view.getContext('2d')!.getImageData(0, 0, view.width, view.height);
     const box = visibleBounds(data, view.width);
     if (!box) return null;
-    const sticker = copy(view, box, fitSize(box, STICKER_SIDE));
-    const blob = await new Promise<Blob | null>((done) => sticker.toBlob(done, 'image/png'));
-    if (!blob) {
-      const error: AppError = { code: 'unexpected', message: 'No se pudo guardar el sticker.' };
-      throw error;
-    }
-    return new Uint8Array(await blob.arrayBuffer());
+    return toPng(copy(view, box, fitSize(box, STICKER_SIDE)));
   }
 
   private async keepOpen(open: boolean): Promise<void> {

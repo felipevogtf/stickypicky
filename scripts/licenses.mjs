@@ -39,6 +39,7 @@ const output = [
   'StickyPicky includes the following third-party software.',
   ...[...texts].map(([text, names]) => `${line}\n${[...new Set(names)].join('\n')}\n\n${text}`),
   `${line}\nPublished without a license file; the license is the one they declare:\n\n${without.join('\n')}`,
+  `${line}\nU2NetP model (u2netp.onnx), by Xuebin Qin and others: https://github.com/xuebinqin/U-2-Net\n\nApache License 2.0. Its text is included above, with the crates that share it.`,
   `${line}\nPanel\n\n${panel.trim()}`,
 ].join('\n\n');
 writeFileSync('src-tauri/THIRD_PARTY_LICENSES.txt', `${output}\n`);

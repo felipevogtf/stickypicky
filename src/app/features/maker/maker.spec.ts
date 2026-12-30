@@ -24,13 +24,15 @@ const context = {
   beginPath: vi.fn(),
   lineTo: vi.fn(),
   fill: vi.fn(),
+  fillRect: vi.fn(),
+  canvas: { width: 1024, height: 512 },
 };
 
 const bitmap = (width: number, height: number) => ({ width, height, close: vi.fn() });
 const file = (name: string, type = 'image/png') => new File(['x'], name, { type });
 
 describe('Maker', () => {
-  const api = { keepOpen: vi.fn(), saveSticker: vi.fn() };
+  const api = { keepOpen: vi.fn(), saveSticker: vi.fn(), cutOut: vi.fn() };
   const decode = vi.fn();
   let fixture: ComponentFixture<Maker>;
   let host: HTMLElement;
@@ -218,6 +220,44 @@ describe('Maker', () => {
     expect(context.fill).toHaveBeenCalled();
     expect(find('path.dash').getAttribute('d')).toBe('');
     expect(button('Deshacer')).not.toBeUndefined();
+  });
+
+  it('removes the background once at a time, and can be undone', async () => {
+    await create(file('a.png'));
+    let finish!: (value: unknown) => void;
+    api.cutOut.mockImplementationOnce(() => new Promise((done) => (finish = done)));
+    button('Automático').click();
+    await settle();
+    button('Automático').click();
+    await drag([100, 100], [300, 300]);
+    expect(message()).toBe('Quitando el fondo…');
+    expect(context.fill).not.toHaveBeenCalled();
+    const mask = bitmap(320, 320);
+    decode.mockResolvedValueOnce(mask);
+    finish(PNG.buffer);
+    await settle();
+    expect(api.cutOut.mock.calls).toEqual([[PNG]]);
+    expect(context.drawImage.mock.lastCall).toEqual([mask, 0, 0, 1024, 512]);
+    expect([message(), mask.close.mock.calls.length]).toEqual(['', 1]);
+    button('Deshacer').click();
+    await settle();
+    expect(button('Deshacer')).toBeUndefined();
+  });
+
+  it('forgets the automatic cut of a replaced picture, and says when it fails', async () => {
+    await create(file('a.png'));
+    let finish!: (value: unknown) => void;
+    api.cutOut.mockImplementationOnce(() => new Promise((done) => (finish = done)));
+    button('Automático').click();
+    await settle();
+    await drop(file('b.png'));
+    finish(PNG.buffer);
+    await settle();
+    expect(button('Deshacer')).toBeUndefined();
+    api.cutOut.mockRejectedValue({ code: 'unexpected', message: 'No se pudo quitar el fondo.' });
+    button('Automático').click();
+    await settle();
+    expect(message()).toBe('No se pudo quitar el fondo.');
   });
 
   it('cancels the outline on Escape, and leaves on the next one', async () => {

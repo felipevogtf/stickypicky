@@ -9,7 +9,7 @@ protocol.
 | `src-tauri/src/domain` | Types, errors and paste rules | Tauri, Windows, network, disk |
 | `src-tauri/src/providers` | Where stickers come from: local folder, KLIPY and GIPHY. `web.rs` is what the last two share | Tauri, window, clipboard |
 | `src-tauri/src/storage` | Settings, favorites and keys | Tauri |
-| `src-tauri/src/platform` | Shortcut, window, focus, clipboard, pasting and tray | `providers`, `storage` |
+| `src-tauri/src/platform` | Shortcut, window, focus, clipboard, pasting, tray and background removal | `providers`, `storage` |
 | `src-tauri/src/commands.rs` | Joins everything; the only part the panel can see | |
 | `src/app/core` | Command client and types | `features` |
 | `src/app/features/*` | Screens | Another `feature`, `@tauri-apps/api` directly |
@@ -31,6 +31,9 @@ Types live in `src/app/core/models.ts` and are serialized in camelCase. Commands
 | `set_autostart` | `enabled` | `Settings` |
 | `set_key` | `provider`: `klipy` or `giphy`, `key` (empty = delete it) | `Settings` |
 | `set_provider` | `provider` | `Settings` |
+| `save_sticker` | `name`, `png` | The new `Sticker` |
+| `cut_out` | `png`: the picture shrunk to 320 x 320, opaque | A PNG of the same size with the background transparent |
+| `keep_open` | `open` | |
 | `hide_panel` | | |
 
 Events from Rust to the panel: `panel-shown` (go back to a home without a search, focus the search box and reload) and `open-settings`.
@@ -58,7 +61,14 @@ Events from Rust to the panel: `panel-shown` (go back to a home without a search
 - **The WebView is private (`incognito`),** so previews stay in memory and are not kept in a disk cache.
 - **One provider at a time, except in favorites,** where each one has its own section. Both forbid mixing results in the same grid, and asking both would spend twice the calls. `Settings.provider` is the one in use: the
   chosen one, unless only the other has a key.
-- **Keys** live in Windows Credential Manager. They travel in each API's URL, so no error or log may include the URL.
+- **The published app carries a KLIPY key,** set when it is built with `STICKYPICKY_KLIPY_KEY` (a GitHub Actions secret). Anyone can extract it from the program, as from any app without a
+  server. The user's own key wins over it. `hasKlipyKey` means there is one to use, and `ownKlipyKey` that the user saved it.
+- **The background is removed with Windows ML,** which comes with Windows, and U2NetP, a 4.4 MB model. It is loaded for each picture, about 0.3 s, and released. The panel sends a small copy and uses
+  the answer as a mask, so the picture keeps its detail.
+- **A saved sticker never replaces a file.** Rust cleans the name and checks the PNG, because the panel is not trusted. A repeated name gets a number.
+- **The panel stays open while a sticker is being made** (`keep_open`), because dragging a picture takes the focus away. The shortcut still hides and shows it, with the picture kept.
+- **`dragDropEnabled` is off** because Windows otherwise keeps dropped files from the page. The panel refuses files dropped outside the maker.
+- **The user's keys** live in Windows Credential Manager. Keys travel in each API's URL, so no error or log may include the URL.
 - **While the panel is hidden, WebView2 is suspended** and set to low memory use (`platform/window.rs`). Otherwise animations would keep using the CPU.
 
 With `STICKYPICKY_TRACE=1`, the development version prints how long the panel took to open.

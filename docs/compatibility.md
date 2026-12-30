@@ -2,12 +2,12 @@
 
 ## Paste results
 
-Tested on Windows 11 on December 24 and 28, 2026. Nothing was sent: these are the results in the message box, before sending.
+Tested on Windows 11 on December 24, 28 and 29, 2026. These are the results in the message box, before sending. The exception is a KLIPY GIF pasted from the panel and sent in Slack on December 29.
 
 | App | PNG | GIF |
 |---|---|---|
 | WhatsApp (desktop) | Opens the image editor and keeps transparency. Arrives as an image, not as a sticker | Opens the image editor and stays **still**, on one frame |
-| Slack (desktop) | Attached, with transparency | Attached. Animation after sending is not confirmed |
+| Slack (desktop) | Attached, with transparency | Attached. It moves after sending |
 | Discord | Not tested | Not tested |
 
 - In WhatsApp, both a two-frame test GIF and a real GIPHY GIF chosen in the panel stay still.
