@@ -1,7 +1,7 @@
 import { Backend } from './backend';
 import { AppError, OnlineSource, Provider, Settings, Sticker, StickerSource } from './models';
 
-/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state. */
+/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state, `?accent=` a color. */
 const state = new URLSearchParams(globalThis.location?.search ?? '').get('state');
 const favorites = new Set([
   'local:1',
@@ -20,6 +20,8 @@ let settings: Settings = {
   autostart: false,
   hasKlipyKey: state !== 'nokey',
   hasGiphyKey: state !== 'nokey' && state !== 'onekey',
+  ownKlipyKey: false,
+  accent: new URLSearchParams(globalThis.location?.search ?? '').get('accent') ?? '#0078d4',
   provider: 'klipy',
 };
 
@@ -59,6 +61,9 @@ function sticker(source: StickerSource, index: number): Sticker {
   };
 }
 
+/** Newest first, like the folder. */
+const saved: Sticker[] = [];
+
 const many = (source: StickerSource, from: number, count: number) =>
   Array.from({ length: count }, (_, i) => sticker(source, from + i));
 const fail = (code: AppError['code']): never => {
@@ -67,9 +72,31 @@ const fail = (code: AppError['code']): never => {
 
 const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_local: ({ query }) =>
-    state === 'empty' || state === 'nofolder'
-      ? []
-      : many('local', 1, 30).filter((s) => s.title.toLowerCase().includes(String(query))),
+    [...saved, ...(state === 'empty' || state === 'nofolder' ? [] : many('local', 1, 30))].filter(
+      (s) => s.title.toLowerCase().includes(String(query).toLowerCase()),
+    ),
+  save_sticker: ({ name, png }) => {
+    if (!settings.folder) fail('folderMissing');
+    const bytes = new Uint8Array(png as number[]);
+    const added: Sticker = {
+      source: 'local',
+      id: `saved-${saved.length + 1}`,
+      title: String(name) || 'sticker',
+      preview: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })),
+      favorite: false,
+    };
+    saved.unshift(added);
+    return added;
+  },
+  // Keeps a circle, whatever the picture is.
+  cut_out: async () => {
+    const canvas = new OffscreenCanvas(320, 320);
+    const context = canvas.getContext('2d')!;
+    context.arc(160, 160, 150, 0, 2 * Math.PI);
+    context.fill();
+    return (await canvas.convertToBlob()).arrayBuffer();
+  },
+  keep_open: () => undefined,
   search_online: ({ source, page, perPage }) => {
     if (state === 'offline') fail('offline');
     const size = Number(perPage);
@@ -102,7 +129,11 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   choose_folder: () => update({ folder: 'C:\\Stickers' }),
   set_autostart: ({ enabled }) => update({ autostart: Boolean(enabled) }),
   set_key: ({ provider, key }) =>
-    update(provider === 'giphy' ? { hasGiphyKey: !!key } : { hasKlipyKey: !!key }),
+    update(
+      provider === 'giphy'
+        ? { hasGiphyKey: !!key }
+        : { ownKlipyKey: !!key, hasKlipyKey: !!key || state !== 'nokey' },
+    ),
   set_provider: ({ provider }) => {
     chosen = provider as Provider;
     return update({});

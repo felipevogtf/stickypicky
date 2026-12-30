@@ -34,69 +34,88 @@
         }
       </div>
     }
-    @if (section.cells.length) {
+    @if (section.cells.length || (creatable() && $first)) {
       <div
         class="cells"
         [class.gifs]="section.key.endsWith('Gif')"
-        role="group"
-        [id]="sectionId(section.key)"
-        [attr.aria-label]="
-          section.heading
-            ? section.heading + (section.attribution ? ', ' + section.attribution : '')
-            : null
-        "
         [style.--columns]="section.columns"
       >
-        @for (cell of section.cells; track cell.key) {
-          <div
-            class="cell"
-            role="option"
-            [id]="cellId(cell.index)"
-            [class.active]="cell.index === active()"
-            [attr.aria-selected]="cell.index === active()"
-            [attr.aria-label]="cell.sticker.title + (cell.sticker.favorite ? ', favorito' : '')"
+        @if (creatable() && $first) {
+          <!-- Outside the group: a listbox may only hold options. -->
+          <button
+            type="button"
+            class="create"
+            aria-label="Crear sticker"
+            (mousedown)="$event.preventDefault()"
+            (click)="createRequested.emit()"
           >
-            <button
-              type="button"
-              class="sticker"
-              tabindex="-1"
-              [title]="cell.sticker.title"
-              [attr.aria-label]="cell.sticker.title"
-              (mousedown)="$event.preventDefault()"
-              (click)="chosen.emit(cell.sticker)"
-            >
-              @if (isBroken(cell.src)) {
-                <svg class="broken" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="3" width="18" height="18" rx="3" />
-                  <path d="m7 17 4-5 3 3 3-4" />
-                </svg>
-              } @else {
-                <img
-                  [src]="cell.src"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  (error)="markBroken(cell.src)"
-                />
-              }
-            </button>
-            <button
-              type="button"
-              class="star"
-              tabindex="-1"
-              [class.on]="cell.sticker.favorite"
-              [attr.aria-pressed]="cell.sticker.favorite"
-              aria-label="Favorito"
-              title="Favorito (Ctrl + D)"
-              (mousedown)="$event.preventDefault()"
-              (click)="favoriteToggled.emit(cell.sticker)"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8z" />
-              </svg>
-            </button>
-          </div>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Crear
+          </button>
         }
+        <div
+          class="group"
+          role="group"
+          [id]="sectionId(section.key)"
+          [attr.aria-label]="
+            section.heading
+              ? section.heading + (section.attribution ? ', ' + section.attribution : '')
+              : null
+          "
+        >
+          @for (cell of section.cells; track cell.key) {
+            <div
+              class="cell"
+              role="option"
+              [id]="cellId(cell.index)"
+              [class.active]="cell.index === active()"
+              [attr.aria-selected]="cell.index === active()"
+              [attr.aria-label]="cell.sticker.title + (cell.sticker.favorite ? ', favorito' : '')"
+            >
+              <button
+                type="button"
+                class="sticker"
+                tabindex="-1"
+                [title]="cell.sticker.title"
+                [attr.aria-label]="cell.sticker.title"
+                (mousedown)="$event.preventDefault()"
+                (click)="chosen.emit(cell.sticker)"
+              >
+                @if (isBroken(cell.src)) {
+                  <svg class="broken" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <path d="m7 17 4-5 3 3 3-4" />
+                  </svg>
+                } @else {
+                  <img
+                    [src]="cell.src"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    (error)="markBroken(cell.src)"
+                  />
+                }
+              </button>
+              <button
+                type="button"
+                class="star"
+                tabindex="-1"
+                [class.on]="cell.sticker.favorite"
+                [attr.aria-pressed]="cell.sticker.favorite"
+                aria-label="Favorito"
+                title="Favorito (Ctrl + D)"
+                (mousedown)="$event.preventDefault()"
+                (click)="favoriteToggled.emit(cell.sticker)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8z"
+                  />
+                </svg>
+              </button>
+            </div>
+          }
+        </div>
       </div>
     }
   </div>

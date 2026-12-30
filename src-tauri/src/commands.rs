@@ -1,9 +1,13 @@
 //! The only surface the panel can see.
 
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use image::ImageFormat;
+use tauri::ipc::Response;
+use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
@@ -13,7 +17,7 @@ use crate::domain::{
     Sticker, StickerPage, StickerSource, UseMode,
 };
 use crate::platform::focus::{self, FocusTarget};
-use crate::platform::{clipboard, hotkey, paste, tray, window};
+use crate::platform::{accent, clipboard, cutout, hotkey, paste, tray, window};
 use crate::providers::giphy::Giphy;
 use crate::providers::klipy::Klipy;
 use crate::providers::{local, still, temp};
@@ -27,6 +31,8 @@ pub struct AppState {
     pub shortcut_error: Mutex<Option<AppError>>,
     /// The panel must not hide while the folder dialog has the focus.
     pub dialog_open: AtomicBool,
+    /// The panel asks to stay when it loses the focus, while a sticker is being made.
+    pub keep_open: AtomicBool,
     /// Number of the latest `use_sticker`: it replaces the ones still waiting.
     requests: AtomicU64,
     /// One delivery at a time: they share the clipboard and the focus.
@@ -106,9 +112,27 @@ fn key_name(provider: Provider) -> &'static str {
     }
 }
 
-fn saved_key(provider: Provider) -> Result<Option<String>, AppError> {
+/// The published app carries a KLIPY key; a build without it needs the user's own.
+const INCLUDED_KLIPY_KEY: Option<&str> = option_env!("STICKYPICKY_KLIPY_KEY");
+
+fn own_key(provider: Provider) -> Result<Option<String>, AppError> {
     credentials::read(key_name(provider))
         .map_err(|error| unexpected("No se pudo leer la clave guardada.", error))
+}
+
+/// The user's own key wins over the included one.
+fn choose_key(provider: Provider, own: Option<String>, included: Option<&str>) -> Option<String> {
+    own.or_else(|| match provider {
+        Provider::Klipy => included
+            .map(str::trim)
+            .filter(|key| !key.is_empty())
+            .map(Into::into),
+        Provider::Giphy => None,
+    })
+}
+
+fn key_for(provider: Provider) -> Result<Option<String>, AppError> {
+    own_key(provider).map(|own| choose_key(provider, own, INCLUDED_KLIPY_KEY))
 }
 
 async fn resolve_sticker(
@@ -118,7 +142,7 @@ async fn resolve_sticker(
 ) -> Result<ResolvedSticker, AppError> {
     let library = app.state::<Library>();
     if let Some((provider, catalog)) = source.online() {
-        let key = saved_key(provider)?;
+        let key = key_for(provider)?;
         let key = key.as_deref();
         return match provider {
             Provider::Klipy => library.klipy.resolve(key, catalog, &id).await,
@@ -242,6 +266,35 @@ pub async fn list_local(app: AppHandle, query: String) -> Result<Vec<Sticker>, A
 }
 
 #[tauri::command]
+pub async fn save_sticker(app: AppHandle, name: String, png: Vec<u8>) -> Result<Sticker, AppError> {
+    blocking(move || {
+        let library = app.state::<Library>();
+        local::save(library.folder().as_deref(), &name, &png)
+    })
+    .await
+}
+
+/// The picture without its background, as a PNG of the same size.
+#[tauri::command]
+pub async fn cut_out(app: AppHandle, png: Vec<u8>) -> Result<Response, AppError> {
+    const FAILED: &str = "No se pudo quitar el fondo. Usa Lápiz o Marco.";
+    blocking(move || {
+        let model = app
+            .path()
+            .resolve("models/u2netp.onnx", BaseDirectory::Resource)
+            .map_err(|error| unexpected(FAILED, error))?;
+        let mut image = still::decode(&png)?;
+        cutout::remove_background(&model, &mut image).map_err(|error| unexpected(FAILED, error))?;
+        let mut png = Cursor::new(Vec::new());
+        image
+            .write_to(&mut png, ImageFormat::Png)
+            .map_err(|error| unexpected(FAILED, error))?;
+        Ok(Response::new(png.into_inner()))
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn search_online(
     library: State<'_, Library>,
     source: StickerSource,
@@ -252,7 +305,7 @@ pub async fn search_online(
     let (provider, catalog) = source
         .online()
         .ok_or(AppError::Unexpected("Eso no se busca en internet."))?;
-    let key = saved_key(provider)?.ok_or(AppError::NoKey(provider))?;
+    let key = key_for(provider)?.ok_or(AppError::NoKey(provider))?;
     let mut result = match provider {
         Provider::Klipy => {
             let klipy = &library.klipy;
@@ -276,7 +329,7 @@ async fn online_favorites(app: AppHandle, source: StickerSource) -> Option<Onlin
     if ids.is_empty() {
         return None;
     }
-    let (mut items, error) = match saved_key(provider) {
+    let (mut items, error) = match key_for(provider) {
         Ok(key) => {
             let key = key.as_deref();
             match provider {
@@ -349,7 +402,7 @@ pub fn get_settings(app: AppHandle) -> Settings {
         provider: chosen,
         ..
     } = lock(&library.settings).get().clone();
-    let has_key = |provider| saved_key(provider).is_ok_and(|key| key.is_some());
+    let has_key = |provider| key_for(provider).is_ok_and(|key| key.is_some());
     let (has_klipy_key, has_giphy_key) = (has_key(Provider::Klipy), has_key(Provider::Giphy));
     Settings {
         shortcut: library.shortcut(),
@@ -358,7 +411,9 @@ pub fn get_settings(app: AppHandle) -> Settings {
         autostart: autostart_enabled(&app),
         has_klipy_key,
         has_giphy_key,
+        own_klipy_key: own_key(Provider::Klipy).is_ok_and(|key| key.is_some()),
         provider: provider_in_use(chosen, has_klipy_key, has_giphy_key),
+        accent: accent::color(),
     }
 }
 
@@ -454,6 +509,11 @@ pub fn set_provider(app: AppHandle, provider: Provider) -> Result<Settings, AppE
 }
 
 #[tauri::command]
+pub fn keep_open(state: State<'_, AppState>, open: bool) {
+    state.keep_open.store(open, Ordering::SeqCst);
+}
+
+#[tauri::command]
 pub fn hide_panel(app: AppHandle) {
     window::hide(&app);
 }
@@ -461,6 +521,18 @@ pub fn hide_panel(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_own_key_wins_and_only_klipy_has_an_included_one() {
+        let own = || Some("own".to_owned());
+        let choose = |provider, own, included| choose_key(provider, own, included);
+        assert_eq!(choose(Provider::Klipy, own(), Some("app")), own());
+        let included = choose(Provider::Klipy, None, Some("app"));
+        assert_eq!(included.as_deref(), Some("app"));
+        // An unset secret reaches the build as an empty text.
+        assert_eq!(choose(Provider::Klipy, None, Some("")), None);
+        assert_eq!(choose(Provider::Giphy, None, Some("app")), None);
+    }
 
     #[test]
     fn delivers_only_the_latest_pick_of_the_opening_still_on_screen() {

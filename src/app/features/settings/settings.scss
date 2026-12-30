@@ -41,6 +41,22 @@ section {
   border-block-end: 1px solid var(--line);
 }
 
+details {
+  padding-block: 10px;
+  border-block-end: 1px solid var(--line);
+
+  section:last-child {
+    border: 0;
+  }
+}
+
+summary {
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .line {
   display: flex;
   justify-content: space-between;

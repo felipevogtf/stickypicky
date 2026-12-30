@@ -37,8 +37,12 @@ export interface Settings {
   shortcutError: AppError | null;
   folder: string | null;
   autostart: boolean;
+  /** The user's own or the included one. */
   hasKlipyKey: boolean;
   hasGiphyKey: boolean;
+  ownKlipyKey: boolean;
+  /** The accent color of Windows, as `#rrggbb`. */
+  accent: string;
   /** The one to use: the saved choice if it has a key, else the other one with a key. */
   provider: Provider;
 }

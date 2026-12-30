@@ -85,7 +85,8 @@ const awaiting = (feed: OnlineFeed) =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './picker.html',
   styleUrl: './picker.scss',
-  host: { '(keydown)': 'onKeydown($event)' },
+  // Paste lands on the body when nothing has the focus, so it is heard on the document.
+  host: { '(keydown)': 'onKeydown($event)', '(document:paste)': 'onPaste($event)' },
 })
 export class Picker {
   private readonly api = inject(StickerApi);
@@ -93,6 +94,7 @@ export class Picker {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly store = inject(SettingsStore);
   private readonly local = inject(LocalSearch);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly sets = {
     klipy: feedSet('klipy', 'klipyGif'),
     giphy: feedSet('giphy', 'giphyGif'),
@@ -111,6 +113,8 @@ export class Picker {
   protected readonly attribution = computed(() => ATTRIBUTION[this.provider()]);
 
   readonly settingsRequested = output<void>();
+  /** With the pasted picture, or `null` to start from nothing. */
+  readonly makerRequested = output<Blob | null>();
 
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private readonly grid = viewChild(StickerGrid);
@@ -157,6 +161,7 @@ export class Picker {
     computation: () => null,
   });
   protected readonly notice = signal('');
+  protected readonly noticeFailed = signal(false);
   private readonly favorites = signal<Favorites | null>(null);
   private noticeTimer?: ReturnType<typeof setTimeout>;
   private favoritesRequest = 0;
@@ -165,6 +170,9 @@ export class Picker {
   protected readonly preparing = signal(false);
 
   private readonly folder = computed(() => this.store.settings()?.folder);
+  protected readonly creatable = computed(
+    () => this.tab() === 'mine' && !!this.folder() && !this.local.error() && !this.query().trim(),
+  );
   protected readonly placeholder = computed(() => {
     const text =
       this.tab() === 'home' && !this.folder()
@@ -314,6 +322,27 @@ export class Picker {
     box.select();
   }
 
+  /** Back from the maker: the new sticker is the first of Míos. */
+  showSaved(): void {
+    this.selectTab('mine');
+    this.query.set('');
+    this.loadLocal();
+    this.showNotice('Sticker guardado');
+    this.focusSearch();
+  }
+
+  protected onPaste(event: ClipboardEvent): void {
+    // Settings or the maker are in front.
+    if (this.host.nativeElement.hidden) return;
+    const data = event.clipboardData;
+    const image = Array.from(data?.files ?? []).find((file) => file.type.startsWith('image/'));
+    // Text goes to the search box, even when a picture comes with it.
+    if (!image || data?.getData('text/plain')) return;
+    event.preventDefault();
+    if (this.folder()) this.makerRequested.emit(image);
+    else this.showNotice('Elige una carpeta para crear stickers.', true);
+  }
+
   protected onInput(value: string): void {
     this.query.set(value);
     this.selected.set(null);
@@ -393,10 +422,15 @@ export class Picker {
       const modified = event.ctrlKey || event.shiftKey || event.altKey || event.metaKey;
       if (modified || (horizontal && active < 0 && this.query())) return;
       event.preventDefault();
+      // The create button takes the first cell, and the arrows skip it.
+      const shift = this.creatable() && this.stickers().length ? 1 : 0;
       const rows = this.sections().flatMap((section) =>
-        toRows(section.items, section.columns).map((row) => row.length),
+        toRows(shift ? [null, ...section.items] : section.items, section.columns).map(
+          (row) => row.length,
+        ),
       );
-      this.select(moveActive(rows, active, event.key as ArrowKey));
+      if (shift) rows[0]--;
+      this.select(moveActive(rows, active, event.key as ArrowKey, shift));
     }
   }
 
@@ -552,7 +586,7 @@ export class Picker {
   private homeSections(): Section[] {
     if (!this.store.settings()) return [];
     // Without a folder there is nothing of theirs to show: the Míos tab asks for it.
-    const mine = this.folder() ? [this.mineHomeSection()] : [];
+    const mine = this.folder() ? this.mineHomeSections() : [];
     const set = this.current();
     const stickers = this.onlineHomeSection(set.homeStickers, 'Stickers', 'stickers');
     // A missing or rejected key is asked for once, under Stickers.
@@ -562,9 +596,16 @@ export class Picker {
     return [...mine, stickers, { ...gifs, attribution: undefined }];
   }
 
-  private mineHomeSection(): Section {
+  /** Nothing at all once the folder answers without stickers. */
+  private mineHomeSections(): Section[] {
     const loading = this.local.shownQuery() === null;
-    return this.homeSection(
+    if (!loading && !this.local.items().length && !this.local.error()) {
+      // Not drawn, but Enter still waits for it.
+      return this.localPending()
+        ? [{ key: 'local', columns: COLUMNS, items: [], pending: true }]
+        : [];
+    }
+    const section = this.homeSection(
       {
         key: 'local',
         heading: 'Míos',
@@ -575,6 +616,7 @@ export class Picker {
       loading ? null : this.mineStatus(),
       'mine',
     );
+    return [section];
   }
 
   private onlineHomeSection(feed: OnlineFeed, heading: string, tab: Tab): Section {
@@ -651,10 +693,7 @@ export class Picker {
     if (this.local.items().length) return null;
     return this.local.shownQuery()
       ? { text: 'Sin resultados.' }
-      : {
-          text: 'Tu carpeta está vacía. Agrega imágenes y vuelve a abrir el panel.',
-          action: choose,
-        };
+      : { text: 'Tu carpeta está vacía. Crea un sticker o agrega imágenes.' };
   }
 
   private exploreStatus(feed: OnlineFeed): Status | null {
@@ -675,13 +714,16 @@ export class Picker {
     return { text: errorText(error), action: { label: 'Reintentar', run: retry } };
   }
 
-  private report(error: unknown): void {
-    this.showNotice(errorText(error as AppError));
+  private report(thrown: unknown): void {
+    const error = thrown as AppError;
+    // That one is on the clipboard: it only needs one more step.
+    this.showNotice(errorText(error), error.code !== 'copiedOnly');
   }
 
-  private showNotice(text: string): void {
+  private showNotice(text: string, failed = false): void {
     clearTimeout(this.noticeTimer);
     this.notice.set(text);
+    this.noticeFailed.set(failed);
     this.noticeTimer = setTimeout(() => this.notice.set(''), NOTICE_MS);
   }
 }

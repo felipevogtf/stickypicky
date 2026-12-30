@@ -10,10 +10,14 @@ pub struct Settings {
     pub shortcut_error: Option<AppError>,
     pub folder: Option<String>,
     pub autostart: bool,
+    /// The user's own or the included one.
     pub has_klipy_key: bool,
     pub has_giphy_key: bool,
+    pub own_klipy_key: bool,
     /// The one to search in.
     pub provider: Provider,
+    /// The accent color of Windows, as `#rrggbb`.
+    pub accent: String,
 }
 
 /// The chosen provider, unless only the other one has a key.
@@ -53,7 +57,9 @@ mod tests {
             autostart: true,
             has_klipy_key: false,
             has_giphy_key: true,
+            own_klipy_key: false,
             provider: Provider::Giphy,
+            accent: "#0078d4".into(),
         };
         assert_eq!(
             serde_json::to_value(settings)?,
@@ -64,7 +70,9 @@ mod tests {
                 "autostart": true,
                 "hasKlipyKey": false,
                 "hasGiphyKey": true,
-                "provider": "giphy"
+                "ownKlipyKey": false,
+                "provider": "giphy",
+                "accent": "#0078d4"
             })
         );
         Ok(())

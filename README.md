@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/felipevogtf/stickypicky/releases">Download</a> ·
-  <a href="#set-up-klipy-and-giphy">Set up</a> ·
+  <a href="#set-up">Set up</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="README.es.md">Español</a>
 </p>
@@ -27,9 +27,10 @@
 
 - **Opens anywhere** with a global shortcut you can change, right next to the cursor.
 - **Pastes for you** into the app you were using. It never presses `Enter`, so nothing is sent without you.
-- **Stickers and GIFs** from KLIPY or GIPHY, with trending and search.
+- **Stickers and GIFs** from KLIPY as soon as you install it, with trending and search. GIPHY is optional.
 - **Your own stickers:** point it to a folder with PNG, WebP, GIF or JPG files, subfolders included.
-- **Favorites**, full keyboard control, and light and dark themes.
+- **Sticker maker:** drop or paste a picture, remove its background with one click or cut it by hand, and save it to your folder. It all happens on your PC.
+- **Favorites**, keyboard control for searching and pasting, and the light or dark mode and accent color of Windows.
 - **Light on your PC:** about 11 ms to show the window, and about 0.4 % of one CPU core while hidden. See [the measurements](docs/compatibility.md#performance).
 
 <table>
@@ -46,10 +47,18 @@
         <img src="docs/images/gifs-light.png" alt="GIF search tab with the KLIPY and GIPHY selector" width="260">
       </picture><br>GIFs
     </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/maker-dark.png">
+        <img src="docs/images/maker-light.png" alt="Sticker maker with the background of a cat photo removed" width="260">
+      </picture><br>Sticker maker
+    </td>
     <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-        <img src="docs/images/settings-light.png" alt="Settings with the shortcut, sticker folder and API keys" width="260">
+        <img src="docs/images/settings-light.png" alt="Settings with the shortcut, sticker folder and start with Windows" width="260">
       </picture><br>Settings
     </td>
   </tr>
@@ -65,31 +74,45 @@
    You can also [build it yourself](#build-from-source).
 4. StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
 
-To uninstall it, first delete your keys in **Ajustes** (**Borrar clave**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
+To uninstall it, first delete any key you added in **Ajustes > Avanzado** (**Borrar clave**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
 and tick the option to delete the app data.
 
-## Set up KLIPY and GIPHY
+## Set up
 
-Online stickers and GIFs need a free API key of your own. One provider is enough. Your own folder works without any key.
+The installer works right away with KLIPY. Everything here is optional.
+
+### Make your own stickers
+
+1. In **Ajustes**, choose **Tu carpeta de stickers**.
+2. Open the **Míos** tab and choose **Crear**, or press <kbd>Ctrl</kbd> + <kbd>V</kbd> in the panel with a picture copied.
+3. Drop, paste or choose the picture. While you are here, the panel stays open when you click elsewhere.
+4. Cut it with **Automático** (removes the background), **Lápiz** (draw around it) or **Marco** (a rectangle).
+5. Give it a name and choose **Guardar**. It is saved as a transparent PNG of up to 512 pixels per side.
+
+**Automático** works best with one clear subject. For fine hair or a background of a similar color, use **Lápiz**. Animated pictures become still.
+
+### Use your own keys
+
+A key of your own adds GIPHY, or replaces the KLIPY one that the app includes.
 
 | | KLIPY | GIPHY |
 |---|---|---|
 | Get a key | [partner.klipy.com](https://partner.klipy.com) | [developers.giphy.com](https://developers.giphy.com) |
-| Free limit | 100 calls per hour | 100 calls per hour |
+| Free limit of a new key | 100 calls per hour | 100 calls per hour |
 | Reuses results for an hour | Yes | No, its rules forbid it: about 50 openings per hour |
 
 1. Create an account on the provider's site and create an app there. On GIPHY, choose **API**, not SDK.
 2. Copy the key.
-3. In StickyPicky, open the gear icon (**Ajustes**), paste it under **Clave de KLIPY** or **Clave de GIPHY**, and choose **Guardar**.
+3. In StickyPicky, open the gear icon (**Ajustes**), then **Avanzado**, paste it under **Clave de KLIPY** or **Clave de GIPHY**, and choose **Guardar**.
 
-With both keys saved, a KLIPY / GIPHY selector appears in the Stickers and GIF tabs.
+With a GIPHY key saved, a KLIPY / GIPHY selector appears in the Stickers and GIF tabs.
 
 ### Other settings
 
 | Setting | In the app | What it does |
 |---|---|---|
 | Shortcut | Atajo para abrir | Choose **Cambiar** and press the new keys. It needs `Win` or `Alt`, or `Ctrl` with `Shift` |
-| Sticker folder | Tu carpeta de stickers | Shows your images in **Míos** and on the home tab |
+| Sticker folder | Tu carpeta de stickers | Shows your images in **Míos** and on the home tab, when there are any |
 | Start with Windows | Iniciar con Windows | Opens StickyPicky in the tray when you sign in |
 
 ## Keyboard shortcuts
@@ -111,19 +134,20 @@ Apps offer no official way to paste a native sticker, so each one receives an im
 | App | Still sticker | Animated sticker or GIF |
 |---|---|---|
 | WhatsApp desktop | Arrives as an image | **Arrives as a still image**, not animated |
-| Slack desktop | Attached as an image | Attached as a GIF file; animation after sending not confirmed |
+| Slack desktop | Attached as an image | Attached as a GIF file, and it moves after sending |
 | Discord | Not tested yet | Not tested yet |
 
-Seen in the message box, before sending; animations were tested only with GIF files. Other apps that accept pasted images should work too. Details in [docs/compatibility.md](docs/compatibility.md).
+Seen in the message box, before sending, except the Slack animation; animations were tested only with GIF files. Other apps that accept pasted images should work too. Details in [docs/compatibility.md](docs/compatibility.md).
 
 ## Privacy
 
 - No account, no telemetry and no server of ours.
-- With a key saved, opening the panel asks the provider you chose for what is trending, and your searches go straight to it from your PC. Previews load from
-  its servers and are not kept on disk.
+- **From the first start**, the app asks KLIPY, or GIPHY if you chose it, for what is trending: when it starts and when you open the panel. Your searches go straight to that provider from your PC.
+  Previews load from its servers and are not kept on disk.
 - **What you type on the home tab is also sent to that provider.** To search only your own folder, use the **Míos** tab.
 - The favorites tab asks each provider you have favorites from.
-- API keys are stored in Windows Credential Manager, never in a text file.
+- The pictures you turn into stickers never leave your PC: the background is removed by a small model that comes with the app.
+- The keys you add are stored in Windows Credential Manager, never in a text file.
 - Settings and favorites stay on your PC. A favorite from KLIPY or GIPHY saves only its identifier.
 - To paste an animated sticker from KLIPY or GIPHY, a temporary file is created and removed after about 5 minutes, or the next time the app starts if you close it
   before.
@@ -136,7 +160,7 @@ Seen in the message box, before sending; animations were tested only with GIF fi
 
 **Why is my GIF not moving in WhatsApp?** WhatsApp for Windows turns a pasted GIF into a still image. StickyPicky cannot change that.
 
-**It says the key is not valid or the limit was reached.** Check the key on the provider's site. The free limit resets with time.
+**It says the key is not valid or the limit was reached.** If you added a key, check it on the provider's site. The limit resets with time. If the included key stops working, look for a new version.
 
 **How do I close it completely?** Right-click the tray icon and choose **Salir**.
 
@@ -157,6 +181,8 @@ npx npm@11 ci
 npx tauri dev
 ```
 
+The repository has no KLIPY key: add your own in the app, or set `STICKYPICKY_KLIPY_KEY` before building to include it.
+
 | Command | Purpose |
 |---|---|
 | `npm start` | Only the panel, in a browser with sample data. Accepts `?state=nokey`, `onekey`, `offline`, `empty` and `nofolder` |
@@ -164,7 +190,7 @@ npx tauri dev
 | `node scripts\licenses.mjs` | Third-party notices for the installer. Run it when dependencies change |
 | `npx tauri build` | Installer in `src-tauri\target\release\bundle\nsis` |
 
-StickyPicky is built with Rust, Tauri 2 and Angular 21. The structure and the reasons behind it are in [docs/architecture.md](docs/architecture.md).
+StickyPicky is built with Rust, Tauri 2 and Angular 21. The background is removed with [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache 2.0). The structure and the reasons behind it are in [docs/architecture.md](docs/architecture.md).
 
 Bug reports and pull requests are welcome. Please run `scripts\check.ps1` first.
 
@@ -173,4 +199,4 @@ Bug reports and pull requests are welcome. Please run `scripts\check.ps1` first.
 [MIT](LICENSE) © Felipe Vogt.
 
 StickyPicky is an independent project, not affiliated with KLIPY, GIPHY, WhatsApp, Slack, Discord or Microsoft. Stickers and GIFs belong to their owners, and
-each provider's terms apply to your key.
+each provider's terms apply.

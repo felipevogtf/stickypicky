@@ -152,15 +152,3 @@ svg {
     margin: 0;
   }
 }
-
-.notice {
-  position: absolute;
-  inset: auto 14px 14px;
-  z-index: 2;
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--solid);
-  text-align: center;
-}

@@ -60,6 +60,18 @@ export class StickerApi {
   setProvider(provider: Provider) {
     return this.call<Settings>('set_provider', { provider });
   }
+  /** `png` is at most 512 px a side, so it can travel as a plain list. */
+  saveSticker(name: string, png: Uint8Array) {
+    return this.call<Sticker>('save_sticker', { name, png: Array.from(png) });
+  }
+  /** The picture without its background, as a PNG of the same size. Send it small. */
+  cutOut(png: Uint8Array) {
+    return this.call<ArrayBuffer>('cut_out', { png: Array.from(png) });
+  }
+  /** While true, the panel does not hide when it loses the focus. */
+  keepOpen(open: boolean) {
+    return this.call<void>('keep_open', { open });
+  }
   hidePanel() {
     return this.call<void>('hide_panel');
   }

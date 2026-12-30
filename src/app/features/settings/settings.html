@@ -55,46 +55,56 @@
       <p class="error" role="alert">{{ errorFor('autostart') }}</p>
     </section>
 
-    @for (provider of providers; track provider.id) {
-      <section [attr.aria-labelledby]="'key-title-' + provider.id">
-        <h2 [id]="'key-title-' + provider.id">Clave de {{ provider.name }}</h2>
-        @if (settings[provider.saved]) {
-          <div class="line">
-            <span>Guardada</span>
-            <button
-              type="button"
-              class="secondary"
-              [attr.aria-label]="'Borrar clave de ' + provider.name"
-              (click)="backButton.focus(); deleteKey(provider.id)"
-            >
-              Borrar clave
-            </button>
-          </div>
+    <details [open]="advancedOpen">
+      <summary>Avanzado</summary>
+      <p class="hint">
+        @if (settings.hasKlipyKey && !settings.ownKlipyKey) {
+          KLIPY ya viene incluido. Agrega claves solo si quieres usar las tuyas.
+        } @else {
+          Con tus claves puedes buscar en KLIPY y GIPHY.
         }
-        <form class="line" (submit)="saveKey($event, provider.id, key)">
-          <input
-            #key
-            type="password"
-            autocomplete="off"
-            [attr.aria-label]="
-              (settings[provider.saved] ? 'Nueva clave de ' : 'Clave de ') + provider.name
-            "
-            [placeholder]="settings[provider.saved] ? 'Reemplazar clave' : 'Pega tu clave'"
-          />
-          <button
-            type="submit"
-            class="secondary"
-            [attr.aria-label]="'Guardar clave de ' + provider.name"
-          >
-            Guardar
-          </button>
-        </form>
-        <p class="hint">
-          Consíguela en <span class="selectable">{{ provider.site }}</span>
-        </p>
-        <p class="error" role="alert">{{ errorFor(provider.id) }}</p>
-      </section>
-    }
+      </p>
+      @for (provider of providers; track provider.id) {
+        <section [attr.aria-labelledby]="'key-title-' + provider.id">
+          <h2 [id]="'key-title-' + provider.id">Clave de {{ provider.name }}</h2>
+          @if (settings[provider.saved]) {
+            <div class="line">
+              <span>Guardada</span>
+              <button
+                type="button"
+                class="secondary"
+                [attr.aria-label]="'Borrar clave de ' + provider.name"
+                (click)="backButton.focus(); deleteKey(provider.id)"
+              >
+                Borrar clave
+              </button>
+            </div>
+          }
+          <form class="line" (submit)="saveKey($event, provider.id, key)">
+            <input
+              #key
+              type="password"
+              autocomplete="off"
+              [attr.aria-label]="
+                (settings[provider.saved] ? 'Nueva clave de ' : 'Clave de ') + provider.name
+              "
+              [placeholder]="settings[provider.saved] ? 'Reemplazar clave' : 'Pega tu clave'"
+            />
+            <button
+              type="submit"
+              class="secondary"
+              [attr.aria-label]="'Guardar clave de ' + provider.name"
+            >
+              Guardar
+            </button>
+          </form>
+          <p class="hint">
+            Consíguela en <span class="selectable">{{ provider.site }}</span>
+          </p>
+          <p class="error" role="alert">{{ errorFor(provider.id) }}</p>
+        </section>
+      }
+    </details>
 
     <p class="hint">Enter pega · Ctrl + Enter copia · Ctrl + D favorito · Esc cierra</p>
   </div>

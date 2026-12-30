@@ -82,10 +82,13 @@ pub fn run() -> tauri::Result<()> {
         .manage(FocusTarget::default())
         .setup(setup)
         .on_window_event(|panel, event| match event {
-            WindowEvent::Focused(false)
-                if !panel.state::<AppState>().dialog_open.load(Ordering::SeqCst) =>
-            {
-                window::hide(panel.app_handle());
+            WindowEvent::Focused(false) => {
+                let state = panel.state::<AppState>();
+                if !state.dialog_open.load(Ordering::SeqCst)
+                    && !state.keep_open.load(Ordering::SeqCst)
+                {
+                    window::hide(panel.app_handle());
+                }
             }
             // Closing only hides; "Salir" in the tray is the way out.
             WindowEvent::CloseRequested { api, .. } => {
@@ -106,6 +109,9 @@ pub fn run() -> tauri::Result<()> {
             commands::set_autostart,
             commands::set_key,
             commands::set_provider,
+            commands::save_sticker,
+            commands::cut_out,
+            commands::keep_open,
             commands::hide_panel,
         ])
         .run(tauri::generate_context!())
