@@ -65,7 +65,7 @@
 2. Ejecútalo. Se instala solo para tu usuario, sin permisos de administrador.
 3. El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Si confías en el proyecto, elige **Más información** y
    **Ejecutar de todas formas**. También puedes [compilarlo tú](#compilar).
-4. StickyPicky queda en la bandeja del sistema. Ábrelo con <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>
+4. La primera vez se abre el panel. Después, StickyPicky queda en la bandeja del sistema. Ábrelo con <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>
 
 Para desinstalarlo, primero borra las claves que hayas agregado en **Ajustes > Avanzado** (**Borrar clave**), porque si no Windows las conserva. Luego ve a
 **Configuración > Aplicaciones > Aplicaciones instaladas** y marca la opción de borrar los datos de la app.

@@ -49,6 +49,11 @@ impl<T: Clone + Default + Serialize + DeserializeOwned> JsonStore<T> {
         &self.value
     }
 
+    /// True once, when there is no file yet: this leaves one with the defaults. False if it cannot be written.
+    pub fn create(&mut self) -> bool {
+        !self.path.exists() && self.update(|_| {}).is_ok()
+    }
+
     /// Memory only changes once the disk has.
     pub fn update(&mut self, change: impl FnOnce(&mut T)) -> io::Result<()> {
         if !self.writable {
@@ -89,6 +94,17 @@ mod tests {
         store.update(|list| list.push(2))?;
         assert_eq!(JsonStore::<Vec<u32>>::open(path.clone()).get(), &[1, 2]);
         assert!(!path.with_extension("json.tmp").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn creates_the_file_only_once() -> io::Result<()> {
+        let dir = TestDir::new("json-create")?;
+        let path = dir.path().join("data.json");
+        let mut store = JsonStore::<Vec<u32>>::open(path.clone());
+        assert!(store.create());
+        assert!(!store.create());
+        assert!(!JsonStore::<Vec<u32>>::open(path).create());
         Ok(())
     }
 

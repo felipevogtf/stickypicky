@@ -9,6 +9,7 @@ mod test_dir;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -80,6 +81,18 @@ pub fn run() -> tauri::Result<()> {
         .manage(AppState::default())
         .manage(FocusTarget::default())
         .setup(setup)
+        .on_page_load(|panel, load| {
+            // Otherwise nothing would tell a new user that the app works. Before the page is ready, the
+            // panel loses the focus and hides again.
+            let app = panel.app_handle();
+            if load.event() == PageLoadEvent::Finished
+                && app
+                    .try_state::<Library>()
+                    .is_some_and(|library| library.first_run())
+            {
+                window::show(app);
+            }
+        })
         .on_window_event(|panel, event| match event {
             WindowEvent::Focused(false) => {
                 let state = panel.state::<AppState>();

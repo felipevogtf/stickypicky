@@ -62,6 +62,11 @@ impl Library {
         })
     }
 
+    /// True only the first time the app runs.
+    pub fn first_run(&self) -> bool {
+        lock(&self.settings).create()
+    }
+
     pub fn folder(&self) -> Option<PathBuf> {
         lock(&self.settings)
             .get()

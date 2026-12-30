@@ -72,7 +72,7 @@
 2. Run it. It installs for your user only, without administrator rights.
 3. The installer is not code-signed, so Windows may show "Windows protected your PC". If you trust this project, choose **More info**, then **Run anyway**.
    You can also [build it yourself](#build-from-source).
-4. StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
+4. The panel opens the first time. After that, StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
 
 To uninstall it, first delete any key you added in **Ajustes > Avanzado** (**Borrar clave**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
 and tick the option to delete the app data.
