@@ -7,7 +7,7 @@ use tauri_plugin_autostart::ManagerExt;
 use windows::core::h;
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
 
-use crate::domain::AppError;
+use crate::domain::{AppError, Text};
 
 /// `None` when the app does not come from a package that declares it in its manifest.
 fn task() -> Option<StartupTask> {
@@ -23,7 +23,10 @@ fn is_on(state: StartupTaskState) -> bool {
 
 fn failed(error: impl Display) -> AppError {
     eprintln!("could not read or change the start with Windows: {error}");
-    AppError::Unexpected("No se pudo cambiar el inicio con Windows.")
+    AppError::Unexpected(Text::new(
+        "No se pudo cambiar el inicio con Windows.",
+        "Starting with Windows could not be changed.",
+    ))
 }
 
 pub fn enabled(app: &AppHandle) -> bool {
@@ -58,8 +61,9 @@ pub fn set(app: &AppHandle, on: bool) -> Result<(), AppError> {
     } else {
         // Once turned off there, only the user can turn it on again.
         eprintln!("the start with Windows is turned off in Windows");
-        Err(AppError::Unexpected(
+        Err(AppError::Unexpected(Text::new(
             "Windows lo tiene apagado. Actívalo en Configuración > Aplicaciones > Inicio.",
-        ))
+            "It is turned off in Windows. Turn it on in Settings > Apps > Startup.",
+        )))
     }
 }

@@ -1,8 +1,18 @@
 import { Backend } from './backend';
-import { AppError, OnlineSource, Provider, Settings, Sticker, StickerSource } from './models';
+import {
+  AppError,
+  Language,
+  OnlineSource,
+  Provider,
+  Settings,
+  Sticker,
+  StickerSource,
+} from './models';
 
-/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state, `?accent=` a color. */
-const state = new URLSearchParams(globalThis.location?.search ?? '').get('state');
+/** Browser-only fake for `ng serve`. `?state=nokey|onekey|offline|empty|nofolder` forces a state, `?accent=` a color, `?lang=en` a language. */
+const params = new URLSearchParams(globalThis.location?.search ?? '');
+const state = params.get('state');
+const systemLanguage: Language = params.get('lang') === 'en' ? 'en' : 'es';
 const favorites = new Set([
   'local:1',
   'klipy:2',
@@ -21,8 +31,11 @@ let settings: Settings = {
   hasKlipyKey: state !== 'nokey',
   hasGiphyKey: state !== 'nokey' && state !== 'onekey',
   ownKlipyKey: false,
-  accent: new URLSearchParams(globalThis.location?.search ?? '').get('accent') ?? '#0078d4',
+  accent: params.get('accent') ?? '#0078d4',
   provider: 'klipy',
+  language: systemLanguage,
+  languageChoice: null,
+  version: '0.0.0-dev',
 };
 
 function update(change: Partial<Settings>): Settings {
@@ -137,6 +150,10 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   set_provider: ({ provider }) => {
     chosen = provider as Provider;
     return update({});
+  },
+  set_language: ({ language }) => {
+    const languageChoice = language as Language | null;
+    return update({ languageChoice, language: languageChoice ?? systemLanguage });
   },
   hide_panel: () => undefined,
 };

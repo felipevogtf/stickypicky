@@ -6,6 +6,7 @@ pub mod clipboard;
 pub mod cutout;
 pub mod focus;
 pub mod hotkey;
+pub mod language;
 pub mod paste;
 pub mod tray;
 pub mod window;

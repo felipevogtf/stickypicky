@@ -6,6 +6,7 @@ import { Backend } from './backend';
 import { devBackend } from './dev-backend';
 import {
   Favorites,
+  Language,
   OnlineSource,
   Provider,
   Settings,
@@ -59,6 +60,10 @@ export class StickerApi {
   }
   setProvider(provider: Provider) {
     return this.call<Settings>('set_provider', { provider });
+  }
+  /** `null` follows Windows. */
+  setLanguage(language: Language | null) {
+    return this.call<Settings>('set_language', { language });
   }
   /** `png` is at most 512 px a side, so it can travel as a plain list. */
   saveSticker(name: string, png: Uint8Array) {

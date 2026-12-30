@@ -33,7 +33,7 @@ try { npx tauri icon "$tauri/icons/icon.svg" --output $icons --png $sizes | Out-
 foreach ($name in $images.Keys) { Copy-Item "$icons/$($images[$name])x$($images[$name]).png" "$assets/$name.png" }
 
 $config = Join-Path $release 'priconfig.xml'
-& "$sdk/makepri.exe" createconfig /cf $config /dq es /o | Out-Null
+& "$sdk/makepri.exe" createconfig /cf $config /dq en /o | Out-Null
 # Everything in the one package: this part would leave the larger images for packages apart.
 $xml = [xml](Get-Content $config -Raw)
 $xml.resources.RemoveChild($xml.resources.packaging) | Out-Null

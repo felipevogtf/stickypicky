@@ -27,6 +27,7 @@ import {
 } from '../../core/models';
 import { SettingsStore } from '../../core/settings-store';
 import { StickerApi } from '../../core/sticker-api';
+import { texts } from '../../core/texts';
 import { ArrowKey, moveActive, toRows } from './grid-navigation';
 import { OnlineFeed, onlineQuery } from './online-feed';
 import { LOCAL_DEBOUNCE_MS, LocalSearch } from './local-search';
@@ -46,10 +47,9 @@ const GIF_COLUMNS = 3;
 /** Two rows. Online results may not be cut, so this is also what home asks for. */
 const HOME_SIZE = 2 * COLUMNS;
 const TAB_SIZE = 24;
-const ATTRIBUTION: Record<Provider, string> = {
-  klipy: 'Con tecnología de KLIPY',
-  giphy: 'Powered By GIPHY',
-};
+/** GIPHY asks for these exact words. */
+const attributionOf = (provider: Provider) =>
+  provider === 'giphy' ? 'Powered By GIPHY' : texts().picker.klipyAttribution;
 const providerOf = (source: OnlineSource): Provider =>
   source.startsWith('giphy') ? 'giphy' : 'klipy';
 const isGif = (source: StickerSource) => source.endsWith('Gif');
@@ -110,7 +110,7 @@ export class Picker {
     const settings = this.store.settings();
     return !!settings?.hasKlipyKey && settings.hasGiphyKey;
   });
-  protected readonly attribution = computed(() => ATTRIBUTION[this.provider()]);
+  protected readonly attribution = computed(() => attributionOf(this.provider()));
 
   readonly settingsRequested = output<void>();
   /** With the pasted picture, or `null` to start from nothing. */
@@ -120,38 +120,29 @@ export class Picker {
   private readonly grid = viewChild(StickerGrid);
   private readonly results = viewChild.required<ElementRef<HTMLElement>>('results');
 
-  protected readonly tabs: { id: Tab; label: string; icon: string; placeholder: string }[] = [
+  protected readonly tabs: { id: Tab; icon: string }[] = [
     {
       id: 'home',
-      label: 'Inicio',
       icon: 'M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z',
-      placeholder: 'Buscar en tus stickers y en %',
     },
     {
       id: 'mine',
-      label: 'Míos',
       icon: 'M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17z',
-      placeholder: 'Buscar en tus stickers',
     },
     {
       id: 'stickers',
-      label: 'Stickers',
       icon: 'M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6zm0 0h-4a3 3 0 0 0-3 3v4M8.5 9.5v.5m7-.5v.5M8.5 13.5c.7 1 1.700 1.5 3 1.5',
-      placeholder: 'Buscar stickers en %',
     },
     {
       id: 'gifs',
-      label: 'GIF',
       icon: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4.5 5.5A2 2 0 1 0 10 13H8.5m4-3.5v5m5-5h-2.5v5m0-2.5h2',
-      placeholder: 'Buscar GIF en %',
     },
     {
       id: 'favorites',
-      label: 'Favoritos',
       icon: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1.100 5.900-5.300-2.900-5.300 2.900 1.100-5.900-4.300-4.100 5.900-.8z',
-      placeholder: 'Filtrar tus favoritos',
     },
   ];
+  protected readonly texts = texts;
   protected readonly gridId = GRID_ID;
   protected readonly tab = signal<Tab>('home');
   protected readonly query = signal('');
@@ -174,11 +165,8 @@ export class Picker {
     () => this.tab() === 'mine' && !!this.folder() && !this.local.error() && !this.query().trim(),
   );
   protected readonly placeholder = computed(() => {
-    const text =
-      this.tab() === 'home' && !this.folder()
-        ? 'Buscar en %'
-        : this.tabs.find((tab) => tab.id === this.tab())!.placeholder;
-    return text.replace('%', this.provider().toUpperCase());
+    const kind = this.tab() === 'home' && !this.folder() ? 'online' : this.tab();
+    return texts().picker.search[kind](this.provider().toUpperCase());
   });
   private readonly hasKey = computed(() => {
     const settings = this.store.settings();
@@ -255,9 +243,7 @@ export class Picker {
       case 'gifs':
         return this.exploreStatus(this.current().gifs);
       case 'favorites':
-        return this.sections().length
-          ? null
-          : { text: 'Todavía no tienes favoritos. Márcalos con la estrella o con Ctrl + D.' };
+        return this.sections().length ? null : { text: texts().picker.noFavorites };
     }
   });
 
@@ -265,20 +251,20 @@ export class Picker {
   protected readonly listKey = computed(() => `${this.tab()}|${this.query()}`);
 
   protected readonly announcement = computed(() => {
-    if (this.preparing()) return 'Preparando…';
+    if (this.preparing()) return texts().picker.preparing;
     if (this.notice()) return this.notice();
     if (this.loading()) return '';
     const status = this.status();
     if (status) return status.text;
     if (this.tab() === 'home') return this.homeAnnouncement();
     const count = this.stickers().length;
-    if (this.tab() === 'gifs') return `${count} GIF`;
-    return count === 1 ? '1 sticker' : `${count} stickers`;
+    return texts().picker[this.tab() === 'gifs' ? 'gifs' : 'stickers'](count);
   });
 
   constructor() {
     effect(() => {
-      this.store.keyVersion();
+      this.store.resultsVersion();
+      this.notice.set('');
       untracked(() => this.feeds.forEach((feed) => feed.reset()));
     });
     effect(() => {
@@ -287,12 +273,12 @@ export class Picker {
       this.folder();
       this.hasKey();
       this.provider();
-      this.store.keyVersion();
+      this.store.resultsVersion();
       untracked(() => this.refresh(LOCAL_DEBOUNCE_MS));
     });
     effect(() => {
       if (this.tab() === 'favorites') {
-        this.store.keyVersion();
+        this.store.resultsVersion();
         untracked(() => void this.loadFavorites());
       }
     });
@@ -327,7 +313,7 @@ export class Picker {
     this.selectTab('mine');
     this.query.set('');
     this.loadLocal();
-    this.showNotice('Sticker guardado');
+    this.showNotice(texts().picker.saved);
     this.focusSearch();
   }
 
@@ -340,7 +326,7 @@ export class Picker {
     if (!image || data?.getData('text/plain')) return;
     event.preventDefault();
     if (this.folder()) this.makerRequested.emit(image);
-    else this.showNotice('Elige una carpeta para crear stickers.', true);
+    else this.showNotice(texts().picker.folderToCreate, true);
   }
 
   protected onInput(value: string): void {
@@ -464,7 +450,7 @@ export class Picker {
     this.preparingTimer = setTimeout(() => this.preparing.set(true), PREPARING_MS);
     try {
       await this.api.useSticker(sticker.source, sticker.id, mode);
-      if (request === this.useRequest && mode === 'copy') this.showNotice('Copiado');
+      if (request === this.useRequest && mode === 'copy') this.showNotice(texts().picker.copied);
     } catch (error) {
       if (request === this.useRequest) this.report(error);
     } finally {
@@ -497,7 +483,7 @@ export class Picker {
       }
     }
     if (!favorite) this.removeFavorite(sticker);
-    this.showNotice(favorite ? 'Añadido a favoritos' : 'Quitado de favoritos');
+    this.showNotice(favorite ? texts().picker.favoriteAdded : texts().picker.favoriteRemoved);
   }
 
   private removeFavorite(sticker: Sticker): void {
@@ -567,14 +553,19 @@ export class Picker {
     const local = all.local.filter((sticker) => matches(sticker, words));
     const sections: Section[] = [];
     if (local.length) {
-      sections.push({ key: 'local', heading: 'Míos', columns: COLUMNS, items: local });
+      sections.push({
+        key: 'local',
+        heading: texts().picker.tabs.mine,
+        columns: COLUMNS,
+        items: local,
+      });
     }
     for (const { source, items, error } of all.online) {
       if (!items.length && !error) continue;
       sections.push({
         key: source,
-        heading: isGif(source) ? 'GIF' : 'Stickers',
-        attribution: ATTRIBUTION[providerOf(source)],
+        heading: texts().picker.tabs[isGif(source) ? 'gifs' : 'stickers'],
+        attribution: attributionOf(providerOf(source)),
         columns: isGif(source) ? GIF_COLUMNS : COLUMNS,
         items,
         message: error ? errorText(error) : undefined,
@@ -588,10 +579,10 @@ export class Picker {
     // Without a folder there is nothing of theirs to show: the Míos tab asks for it.
     const mine = this.folder() ? this.mineHomeSections() : [];
     const set = this.current();
-    const stickers = this.onlineHomeSection(set.homeStickers, 'Stickers', 'stickers');
+    const stickers = this.onlineHomeSection(set.homeStickers, 'stickers');
     // A missing or rejected key is asked for once, under Stickers.
     if (!this.hasKey() || isKeyError(set.homeStickers.error())) return [...mine, stickers];
-    const gifs = this.onlineHomeSection(set.homeGifs, 'GIF', 'gifs');
+    const gifs = this.onlineHomeSection(set.homeGifs, 'gifs');
     // Next to Stickers is enough: the attribution covers the whole view.
     return [...mine, stickers, { ...gifs, attribution: undefined }];
   }
@@ -608,7 +599,7 @@ export class Picker {
     const section = this.homeSection(
       {
         key: 'local',
-        heading: 'Míos',
+        heading: texts().picker.tabs.mine,
         items: this.local.items().slice(0, HOME_SIZE),
         loading,
         pending: this.localPending(),
@@ -619,13 +610,13 @@ export class Picker {
     return [section];
   }
 
-  private onlineHomeSection(feed: OnlineFeed, heading: string, tab: Tab): Section {
+  private onlineHomeSection(feed: OnlineFeed, tab: 'stickers' | 'gifs'): Section {
     const hasKey = !!this.hasKey();
     const loading = hasKey && awaiting(feed);
     return this.homeSection(
       {
         key: feed.source,
-        heading,
+        heading: texts().picker.tabs[tab],
         attribution: this.attribution(),
         items: hasKey ? feed.items() : [],
         loading,
@@ -676,42 +667,41 @@ export class Picker {
     const messages = sections
       .filter((section) => section.message)
       .map((section) => `${section.heading}: ${section.message}`);
-    const total = count === 1 ? '1 resultado.' : count ? `${count} resultados.` : '';
+    const total = count ? `${texts().picker.results(count)}.` : '';
     return [total, ...messages].filter(Boolean).join(' ');
   }
 
   private mineStatus(): Status | null {
     const choose = {
-      label: 'Elegir carpeta',
+      label: texts().chooseFolder,
       run: () => void this.store.chooseFolder().catch((error) => this.report(error)),
     };
-    if (!this.folder())
-      return { text: 'Elige la carpeta donde guardas tus stickers.', action: choose };
+    if (!this.folder()) return { text: texts().picker.noFolder, action: choose };
     const error = this.local.error();
     if (error?.code === 'folderMissing') return { text: errorText(error), action: choose };
     if (error) return this.failure(error, () => this.loadLocal());
     if (this.local.items().length) return null;
     return this.local.shownQuery()
-      ? { text: 'Sin resultados.' }
-      : { text: 'Tu carpeta está vacía. Crea un sticker o agrega imágenes.' };
+      ? { text: texts().picker.noResults }
+      : { text: texts().picker.emptyFolder };
   }
 
   private exploreStatus(feed: OnlineFeed): Status | null {
-    const toSettings = { label: 'Ir a ajustes', run: () => this.openSettings() };
+    const toSettings = { label: texts().picker.toSettings, run: () => this.openSettings() };
     if (!this.hasKey()) {
       return {
-        text: 'Para buscar stickers y GIF necesitas una clave gratuita de KLIPY o GIPHY. Agrégala en ajustes.',
+        text: texts().picker.noKey,
         action: toSettings,
       };
     }
     const error = feed.error();
     if (error && isKeyError(error)) return { text: errorText(error), action: toSettings };
     if (error) return this.failure(error, () => feed.retry());
-    return feed.items().length || feed.loading() ? null : { text: 'Sin resultados.' };
+    return feed.items().length || feed.loading() ? null : { text: texts().picker.noResults };
   }
 
   private failure(error: AppError, retry: () => void): Status {
-    return { text: errorText(error), action: { label: 'Reintentar', run: retry } };
+    return { text: errorText(error), action: { label: texts().retry, run: retry } };
   }
 
   private report(thrown: unknown): void {

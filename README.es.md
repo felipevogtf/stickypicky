@@ -24,6 +24,7 @@
 - **Tus propios stickers:** elige una carpeta con PNG, WebP, GIF o JPG, también con subcarpetas.
 - **Creador de stickers:** arrastra o pega una imagen, quítale el fondo con un clic o recórtala a mano, y guárdala en tu carpeta. Todo ocurre en tu PC.
 - **Favoritos**, búsqueda y pegado con el teclado y el modo claro u oscuro y el color de acento de Windows.
+- **En español e inglés,** según el idioma de Windows o el que elijas.
 - **Liviano:** muestra la ventana en unos 11 ms y oculto usa cerca del 0,4 % de un núcleo. Ver [las mediciones](docs/compatibility.md#performance).
 
 <table>
@@ -107,6 +108,9 @@ Con una clave de GIPHY aparece un selector KLIPY / GIPHY en las pestañas Sticke
 | Atajo para abrir | Presiona **Cambiar** y luego las teclas nuevas. Necesita `Win` o `Alt`, o `Ctrl` con `Shift` |
 | Tu carpeta de stickers | Muestra tus imágenes en **Míos** y, si hay alguna, en Inicio |
 | Iniciar con Windows | Abre StickyPicky en la bandeja al iniciar sesión |
+| Idioma | **Automático** sigue a Windows: español si Windows está en español, inglés con cualquier otro idioma. También puedes fijar uno |
+
+La versión que tienes está al final de Ajustes.
 
 ## Atajos de teclado
 
@@ -157,6 +161,8 @@ Visto en el cuadro de mensaje, antes de enviar, salvo la animación en Slack; lo
 **¿Cómo la cierro del todo?** Clic derecho en el ícono de la bandeja y **Salir**.
 
 **¿Reemplaza lo que tenía copiado?** Sí, pegar un sticker reemplaza el portapapeles.
+
+**¿En qué idioma se busca?** Puedes escribir en cualquiera. A GIPHY se le indica que la búsqueda es en el idioma de la app.
 
 **¿Funciona en Windows 10, macOS o Linux?** Está hecha y probada solo para Windows 11.
 

@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -16,6 +17,7 @@ import {
 import { errorText } from '../../core/app-error';
 import { AppError, Sticker } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
+import { language, texts } from '../../core/texts';
 import {
   Point,
   Rect,
@@ -38,8 +40,6 @@ const STICKER_SIDE = 512;
 const CUTOUT_SIDE = 320;
 /** A selection narrower than this on screen is a slip of the hand. */
 const MIN_SELECTION = 8;
-const UNREADABLE = 'No se pudo leer la imagen.';
-const DISCARD = '¿Descartar imagen? Esc';
 /** How long the automatic button says that it is done. */
 const DONE_MS = 1000;
 
@@ -64,7 +64,7 @@ const copy = (source: CanvasImageSource, from: Rect, size?: Size) =>
 async function toPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
   if (!blob) {
-    const error: AppError = { code: 'unexpected', message: 'No se pudo preparar la imagen.' };
+    const error: AppError = { code: 'unexpected', message: texts().maker.notPrepared };
     throw error;
   }
   return new Uint8Array(await blob.arrayBuffer());
@@ -100,9 +100,9 @@ export class Maker {
   private readonly toolButtons = viewChildren<ElementRef<HTMLButtonElement>>('toolButton');
   private readonly view = viewChild.required<ElementRef<HTMLCanvasElement>>('view');
 
-  protected readonly tools: { id: Tool; label: string; icon: string }[] = [
-    { id: 'pencil', label: 'Lápiz', icon: 'M4 20l1-5L16 4l4 4L9 19zm10-14 4 4' },
-    { id: 'frame', label: 'Marco', icon: 'M7 3v14h14M3 7h14v14' },
+  protected readonly tools: { id: Tool; icon: string }[] = [
+    { id: 'pencil', icon: 'M4 20l1-5L16 4l4 4L9 19zm10-14 4 4' },
+    { id: 'frame', icon: 'M7 3v14h14M3 7h14v14' },
   ];
   protected readonly tool = signal<Tool>('pencil');
   /** Of the picture on screen; `null` until there is one. */
@@ -117,7 +117,7 @@ export class Maker {
   protected readonly removing = signal(false);
   /** For a moment after removing the background. */
   protected readonly removed = signal(false);
-  protected readonly discard = DISCARD;
+  protected readonly texts = texts;
   /** What the pointer has drawn, in image pixels. */
   private readonly stroke = signal<Point[]>([]);
   protected readonly outline = computed(() => {
@@ -141,6 +141,12 @@ export class Maker {
       clearTimeout(this.doneTimer);
       this.latestLoad++;
       void this.keepOpen(false);
+    });
+    // Messages are kept as they were written: in another language they would be left behind.
+    effect(() => {
+      language();
+      this.message.set('');
+      this.outcome.set('');
     });
     afterNextRender(() => {
       this.focus();
@@ -194,7 +200,8 @@ export class Maker {
     event.preventDefault();
     if (this.pointer !== null) this.cancelStroke();
     // Elsewhere Esc only hides the panel, so here it must not throw the work away at once.
-    else if (this.size() && this.message() !== DISCARD) this.message.set(DISCARD);
+    else if (this.size() && this.message() !== texts().maker.discard)
+      this.message.set(texts().maker.discard);
     else this.leave();
   }
 
@@ -241,7 +248,7 @@ export class Maker {
     this.removing.set(true);
     this.removed.set(false);
     this.message.set('');
-    this.outcome.set('Quitando el fondo…');
+    this.outcome.set(texts().maker.removingBackground);
     try {
       const small = copy(view, whole(view), { width: CUTOUT_SIDE, height: CUTOUT_SIDE });
       const context = small.getContext('2d')!;
@@ -255,7 +262,7 @@ export class Maker {
         this.keep((view) => view.drawImage(mask, 0, 0, view.canvas.width, view.canvas.height));
         this.changed.set(true);
         this.message.set('');
-        this.outcome.set('Fondo quitado.');
+        this.outcome.set(texts().maker.backgroundRemoved);
         clearTimeout(this.doneTimer);
         this.removed.set(true);
         this.doneTimer = setTimeout(() => this.removed.set(false), DONE_MS);
@@ -275,7 +282,7 @@ export class Maker {
   protected undo(): void {
     if (this.removing() || this.saving()) return;
     this.restore();
-    this.outcome.set('Cambios deshechos.');
+    this.outcome.set(texts().maker.undone);
   }
 
   /** Shows the picture as it was loaded. */
@@ -304,7 +311,7 @@ export class Maker {
     try {
       const png = await this.sticker();
       if (!png) {
-        this.message.set('No queda nada que guardar.');
+        this.message.set(texts().maker.nothingLeft);
         return;
       }
       const sticker = await this.api.saveSticker(this.name().trim(), png);
@@ -321,7 +328,7 @@ export class Maker {
     if (this.saving()) return;
     const file = Array.from(files ?? []).find((file) => file.type.startsWith('image/'));
     if (!file) {
-      this.message.set('Eso no es una imagen. Usa PNG, JPG, WebP o GIF.');
+      this.message.set(texts().maker.notAnImage);
       return;
     }
     // A pasted picture has a made-up name.
@@ -340,7 +347,7 @@ export class Maker {
       if (request === this.latestLoad) {
         this.removing.set(false);
         this.outcome.set('');
-        this.message.set(UNREADABLE);
+        this.message.set(texts().maker.unreadable);
       }
       return;
     }
@@ -384,7 +391,7 @@ export class Maker {
       });
     }
     this.changed.set(true);
-    this.outcome.set('Imagen recortada.');
+    this.outcome.set(texts().maker.cropped);
   }
 
   /** Makes transparent all that `shape` does not paint. */

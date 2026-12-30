@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { Sticker } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
+import { texts } from '../../core/texts';
 
 /** The widest a section gets. */
 export const COLUMNS = 4;
@@ -41,7 +42,7 @@ export interface Section {
   loading?: boolean;
   /** The typed text is not answered yet, so Enter must not use or skip this section. */
   pending?: boolean;
-  /** "Ver más". */
+  /** "See more". */
   more?: () => void;
 }
 
@@ -65,6 +66,7 @@ export class StickerGrid {
   readonly chosen = output<Sticker>();
   readonly favoriteToggled = output<Sticker>();
 
+  protected readonly texts = computed(() => texts().picker);
   protected readonly gridId = GRID_ID;
   protected readonly cellId = cellId;
   protected readonly sectionId = sectionId;

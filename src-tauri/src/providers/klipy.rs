@@ -276,6 +276,7 @@ impl Klipy {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::Text;
     use crate::providers::web::testing::{accepts, run, serve, TestResult, KEY};
     use crate::test_dir::TestDir;
     use std::net::TcpListener;
@@ -381,7 +382,10 @@ mod tests {
 
     #[test]
     fn maps_answers_to_errors() -> TestResult {
-        const UNEXPECTED: AppError = AppError::Unexpected("KLIPY no respondió como se esperaba.");
+        const UNEXPECTED: AppError = AppError::Unexpected(Text::new(
+            "KLIPY no respondió como se esperaba.",
+            "KLIPY did not answer as expected.",
+        ));
         let dir = TestDir::new("klipy-errors")?;
         // What the real API answered to a wrong key.
         let wrong_key =

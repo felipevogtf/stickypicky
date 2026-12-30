@@ -9,7 +9,7 @@ StickyPicky is a sticker and GIF picker for Windows, made by Felipe Vogt. It has
 The app shows stickers and GIFs from [KLIPY](https://klipy.com) or, if you choose it, from [GIPHY](https://giphy.com). It connects directly to that provider:
 
 - **When it starts and when you open the panel**, to ask for what is trending.
-- **When you search** in the home, stickers or GIF tabs. What you type is sent to the provider. To search only in your own folder, use the **Míos** tab.
+- **When you search** in the home, stickers or GIF tabs. What you type is sent to the provider. To search only in your own folder, use the **Mine** tab.
 - **When you open Favorites**, to ask each provider you have favorites from for those items.
 - **When a preview or a file loads** from its servers.
 
@@ -27,7 +27,7 @@ The app uses the clipboard to paste the sticker you choose, and reads a picture 
 
 ## Deleting your data
 
-First delete your keys in **Ajustes > Avanzado**, because Windows keeps them. Then uninstall the app. If you installed it from GitHub, tick the option to delete the app data. Your sticker folder is never deleted.
+First delete your keys in **Settings > Advanced**, because Windows keeps them. Then uninstall the app. If you installed it from GitHub, tick the option to delete the app data. Your sticker folder is never deleted.
 
 ## Contact and reports
 

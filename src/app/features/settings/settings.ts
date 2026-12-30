@@ -10,12 +10,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { errorText } from '../../core/app-error';
-import { AppError, Provider } from '../../core/models';
+import { AppError, Language, Provider } from '../../core/models';
 import { SettingsStore } from '../../core/settings-store';
 import { StickerApi } from '../../core/sticker-api';
+import { texts } from '../../core/texts';
 import { heldModifiers, keycaps, toAccelerator } from './accelerator';
 
-type Field = 'shortcut' | 'folder' | 'autostart' | Provider;
+type Field = 'shortcut' | 'folder' | 'autostart' | 'language' | Provider;
 
 @Component({
   selector: 'app-settings',
@@ -32,6 +33,14 @@ export class Settings {
     { id: 'klipy', name: 'KLIPY', site: 'partner.klipy.com', saved: 'ownKlipyKey' },
     { id: 'giphy', name: 'GIPHY', site: 'developers.giphy.com', saved: 'hasGiphyKey' },
   ] as const;
+
+  /** Each language in its own words, for whoever cannot read the current one. */
+  protected readonly languages = [
+    { id: null, name: null },
+    { id: 'es', name: 'Español' },
+    { id: 'en', name: 'English' },
+  ] as const;
+  protected readonly texts = texts;
 
   readonly back = output<void>();
   private readonly backButton = viewChild.required<ElementRef<HTMLButtonElement>>('backButton');
@@ -93,6 +102,10 @@ export class Settings {
       this.store.apply(await this.api.setAutostart(input.checked)),
     );
     if (!saved) input.checked = !input.checked;
+  }
+
+  protected chooseLanguage(choice: Language | null): void {
+    void this.save('language', () => this.store.setLanguage(choice));
   }
 
   protected async saveKey(

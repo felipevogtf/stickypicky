@@ -1,3 +1,5 @@
+import { texts } from '../../core/texts';
+
 /** Tauri accelerator syntax <-> what the user sees. */
 const MODIFIER_LABELS: Record<string, string> = {
   Super: 'Win',
@@ -18,11 +20,6 @@ const KEY_LABELS: Record<string, string> = {
   Minus: '-',
   Equal: '=',
   Backquote: '`',
-  Space: 'Espacio',
-  ArrowUp: 'Arriba',
-  ArrowDown: 'Abajo',
-  ArrowLeft: 'Izquierda',
-  ArrowRight: 'Derecha',
 };
 
 type KeyCombo = Pick<KeyboardEvent, 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>;
@@ -46,7 +43,6 @@ export function toAccelerator(event: KeyCombo): string | null {
 }
 
 export function keycaps(accelerator: string): string[] {
-  return accelerator
-    .split('+')
-    .map((part) => MODIFIER_LABELS[part] ?? KEY_LABELS[part] ?? part.replace(/^(Key|Digit)/, ''));
+  const labels = { ...MODIFIER_LABELS, ...KEY_LABELS, ...texts().keycaps };
+  return accelerator.split('+').map((part) => labels[part] ?? part.replace(/^(Key|Digit)/, ''));
 }

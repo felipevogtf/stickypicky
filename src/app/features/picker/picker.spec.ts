@@ -22,6 +22,9 @@ const settings: Settings = {
   ownKlipyKey: false,
   accent: '#0078d4',
   provider: 'klipy',
+  language: 'es',
+  languageChoice: null,
+  version: '1.1.0',
 };
 const bothKeys: Settings = { ...settings, hasGiphyKey: true };
 const onGiphy: Settings = { ...bothKeys, provider: 'giphy' };
@@ -56,6 +59,7 @@ describe('Picker', () => {
     setFavorite: vi.fn(),
     getSettings: vi.fn(),
     setProvider: vi.fn(),
+    setLanguage: vi.fn(),
     onPanelShown: vi.fn(),
     previewSrc: (item: Sticker) => item.preview,
   };
@@ -125,6 +129,21 @@ describe('Picker', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe('sticker-1');
     press('Enter', { ctrlKey: true });
     expect(api.useSticker).toHaveBeenLastCalledWith('local', 'b', 'copy');
+    await settle();
+    expect(announced()).toBe('Copiado');
+  });
+
+  it('speaks the new language and searches again when it changes', async () => {
+    klipy(['x']);
+    api.setLanguage.mockResolvedValue({ ...settings, language: 'en', languageChoice: 'en' });
+    api.searchOnline.mockClear();
+    await TestBed.inject(SettingsStore).setLanguage('en');
+    await settle();
+    expect(api.searchOnline).toHaveBeenCalled();
+    expect(input.placeholder).toBe('Search your stickers and KLIPY');
+    expect(find('#tab-home')!.textContent!.trim()).toBe('Home');
+    expect(find('h2')!.textContent).toBe('Mine');
+    expect(announced()).toBe('3 results. GIFs: No results.');
   });
 
   it('ignores Enter while results are behind the typed text', async () => {

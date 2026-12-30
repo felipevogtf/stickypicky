@@ -47,16 +47,18 @@ fn on_tray(app: &AppHandle, action: TrayAction) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let app = app.handle();
+    window::hide_instance_window(app);
     let temp = std::env::temp_dir().join("stickypicky");
     let library = Library::open(&app.path().app_config_dir()?, temp)?;
     if let Some(folder) = library.folder() {
         commands::allow_folder(app, &folder);
     }
     let shortcut = library.shortcut();
+    library.language().make_current();
     app.manage(library);
 
     tray::create(app, autostart::enabled(app), on_tray)?;
-    // A taken shortcut must not stop the app: the tray stays usable and Ajustes shows the error.
+    // A taken shortcut must not stop the app: the tray stays usable and the settings show the error.
     if let Err(error) = hotkey::register(app, &shortcut) {
         *lock(&app.state::<AppState>().shortcut_error) = Some(error);
     }
@@ -102,7 +104,7 @@ pub fn run() -> tauri::Result<()> {
                     window::hide(panel.app_handle());
                 }
             }
-            // Closing only hides; "Salir" in the tray is the way out.
+            // Closing only hides; "Quit" in the tray is the way out.
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 window::hide(panel.app_handle());
@@ -121,6 +123,7 @@ pub fn run() -> tauri::Result<()> {
             commands::set_autostart,
             commands::set_key,
             commands::set_provider,
+            commands::set_language,
             commands::save_sticker,
             commands::cut_out,
             commands::keep_open,

@@ -21,7 +21,13 @@
       (input)="onInput(search.value)"
     />
   </div>
-  <button type="button" class="icon" aria-label="Ajustes" title="Ajustes" (click)="openSettings()">
+  <button
+    type="button"
+    class="icon"
+    [attr.aria-label]="texts().settings"
+    [title]="texts().settings"
+    (click)="openSettings()"
+  >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="3" />
       <path
@@ -35,7 +41,7 @@
 <div
   class="tabs"
   role="tablist"
-  aria-label="Origen"
+  [attr.aria-label]="texts().picker.tabList"
   tabindex="-1"
   (keydown)="onTabsKeydown($event)"
 >
@@ -47,11 +53,11 @@
       [attr.aria-selected]="item.id === tab()"
       [attr.tabindex]="item.id === tab() ? 0 : -1"
       aria-controls="results"
-      [title]="item.label"
+      [title]="texts().picker.tabs[item.id]"
       (click)="selectTab(item.id); focusSearch()"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
-      <span [class.sr-only]="item.id !== tab()">{{ item.label }}</span>
+      <span [class.sr-only]="item.id !== tab()">{{ texts().picker.tabs[item.id] }}</span>
     </button>
   }
 </div>
@@ -59,7 +65,7 @@
 @if ((tab() === 'stickers' || tab() === 'gifs') && sections().length) {
   <div class="source">
     @if (bothKeys()) {
-      <div class="providers" role="group" aria-label="Buscador">
+      <div class="choices" role="group" [attr.aria-label]="texts().picker.provider">
         @for (item of providers; track item.id) {
           <button
             type="button"
@@ -119,7 +125,7 @@
   <p class="notice" aria-hidden="true">
     @if (preparing()) {
       <svg class="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
-      Preparando…
+      {{ texts().picker.preparing }}
     } @else {
       <svg viewBox="0 0 24 24">
         <path

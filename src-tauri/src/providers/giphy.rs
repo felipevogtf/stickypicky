@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::web::Web;
 use crate::domain::{
-    AppError, Catalog, Provider, ResolvedSticker, Sticker, StickerPage, StickerSource,
+    AppError, Catalog, Language, Provider, ResolvedSticker, Sticker, StickerPage, StickerSource,
 };
 
 const API: &str = "https://api.giphy.com";
@@ -182,7 +182,7 @@ impl Giphy {
                 .append_pair("offset", &offset.to_string())
                 .append_pair("rating", "pg-13");
             if !query.is_empty() {
-                pairs.append_pair("q", &query).append_pair("lang", "es");
+                pairs.extend_pairs(search_pairs(&query, Language::current()));
             }
         }
         let (items, next) = self.call(url).await?;
@@ -266,9 +266,14 @@ impl Giphy {
     }
 }
 
+fn search_pairs(query: &str, language: Language) -> [(&str, &str); 2] {
+    [("q", query), ("lang", language.code())]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::Text;
     use crate::providers::web::testing::{accepts, run, serve, TestResult, KEY};
     use crate::test_dir::TestDir;
 
@@ -306,6 +311,14 @@ mod tests {
         let last = br#"{"data":[],"pagination":{"offset":96,"count":4,"total_count":100}}"#;
         assert_eq!(parse(last).ok_or("last")?.1, None);
         Ok(())
+    }
+
+    #[test]
+    fn searches_in_the_language_of_the_app() {
+        assert_eq!(
+            search_pairs("cat", Language::En),
+            [("q", "cat"), ("lang", "en")]
+        );
     }
 
     #[test]
@@ -374,7 +387,10 @@ mod tests {
     #[test]
     fn maps_answers_to_errors() -> TestResult {
         let dir = TestDir::new("giphy-errors")?;
-        let unexpected = AppError::Unexpected("GIPHY no respondió como se esperaba.");
+        let unexpected = AppError::Unexpected(Text::new(
+            "GIPHY no respondió como se esperaba.",
+            "GIPHY did not answer as expected.",
+        ));
         for (status, body, expected) in [
             (
                 "401 Unauthorized",
