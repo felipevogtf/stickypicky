@@ -189,7 +189,7 @@ The repository has no KLIPY key: add your own in the app, or set `STICKYPICKY_KL
 | `scripts\check.ps1` | Format, lint, tests and build. Needs PowerShell 7 |
 | `node scripts\licenses.mjs` | Third-party notices for the installer. Run it when dependencies change |
 | `npx tauri build` | Installer in `src-tauri\target\release\bundle\nsis` |
-| `scripts\msix.ps1` | After the build, the package for Microsoft Store in `src-tauri\target\release\bundle\msix` (needs the Windows SDK) |
+| `scripts\msix.ps1` | After the build, the package for Microsoft Store in `src-tauri\target\release\bundle\msix` (needs PowerShell 7.4 and the Windows SDK) |
 
 StickyPicky is built with Rust, Tauri 2 and Angular 21. The background is removed with [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache 2.0). The structure and the reasons behind it are in [docs/architecture.md](docs/architecture.md).
 

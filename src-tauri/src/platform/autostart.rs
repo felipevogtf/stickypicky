@@ -57,6 +57,7 @@ pub fn set(app: &AppHandle, on: bool) -> Result<(), AppError> {
         Ok(())
     } else {
         // Once turned off there, only the user can turn it on again.
+        eprintln!("the start with Windows is turned off in Windows");
         Err(AppError::Unexpected(
             "Windows lo tiene apagado. Actívalo en Configuración > Aplicaciones > Inicio.",
         ))

@@ -1,3 +1,4 @@
+#Requires -Version 7.4
 # Packs what `npx tauri build` left in target/release for Microsoft Store, which signs it.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -10,7 +11,7 @@ $version = (Get-Content "$tauri/tauri.conf.json" -Raw | ConvertFrom-Json).versio
 $sdk = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/10.*/x64/makeappx.exe" |
     Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1 -ExpandProperty DirectoryName
 
-if (Test-Path $layout) { Remove-Item $layout -Recurse }
+if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item $assets, "$layout/models" -ItemType Directory | Out-Null
 Copy-Item "$release/stickypicky.exe", "$tauri/THIRD_PARTY_LICENSES.txt" $layout
 Copy-Item "$tauri/models/u2netp.onnx" "$layout/models"
