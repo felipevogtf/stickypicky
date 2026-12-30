@@ -4,135 +4,194 @@
     type="button"
     class="icon"
     [attr.aria-label]="texts().back"
-    (click)="back.emit()"
+    (click)="goBack()"
   >
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
   </button>
-  <h1>{{ texts().settings }}</h1>
+  <h1>{{ title() }}</h1>
 </header>
 
 @if (store.settings(); as settings) {
   @let t = texts().options;
   <div class="body">
-    <section aria-labelledby="shortcut-title">
-      <h2 id="shortcut-title">{{ t.shortcut }}</h2>
-      <div class="line">
-        <span class="keys">
-          @for (key of recording() ? heldKeys() : shortcutKeys(); track $index) {
-            @if (!$first) {
-              +
-            }
-            <kbd>{{ key }}</kbd>
-          }
-        </span>
-        <button
-          type="button"
-          class="secondary"
-          (click)="startRecording()"
-          (keydown)="onRecorderKeydown($event)"
-          (blur)="recording.set(false)"
-        >
-          {{ recording() ? t.pressKeys : t.change }}
-        </button>
-      </div>
-      <p class="hint">{{ t.shortcutHint }}</p>
-      <p class="error" role="alert">{{ errorFor('shortcut') }}</p>
-    </section>
-
-    <section aria-labelledby="folder-title">
-      <h2 id="folder-title">{{ t.folder }}</h2>
-      <div class="line">
-        <span class="path">{{ settings.folder ?? t.noFolder }}</span>
-        <button type="button" class="secondary" (click)="chooseFolder()">
-          {{ texts().chooseFolder }}
-        </button>
-      </div>
-      <p class="error" role="alert">{{ errorFor('folder') }}</p>
-    </section>
-
-    <section>
-      <label class="line">
-        <span>{{ t.autostart }}</span>
-        <input
-          #autostart
-          type="checkbox"
-          role="switch"
-          [checked]="settings.autostart"
-          (change)="setAutostart(autostart)"
-        />
-      </label>
-      <p class="error" role="alert">{{ errorFor('autostart') }}</p>
-    </section>
-
-    <section aria-labelledby="language-title">
-      <div class="line">
-        <h2 id="language-title">{{ t.language }}</h2>
-        <div class="choices" role="group" aria-labelledby="language-title">
-          @for (item of languages; track item.id) {
-            <button
-              type="button"
-              [attr.lang]="item.id"
-              [attr.aria-pressed]="item.id === settings.languageChoice"
-              (click)="chooseLanguage(item.id)"
-            >
-              {{ item.name ?? t.automatic }}
-            </button>
-          }
-        </div>
-      </div>
-      <p class="hint">{{ t.languageHint }}</p>
-      <p class="error" role="alert">{{ errorFor('language') }}</p>
-    </section>
-
-    <details [open]="advancedOpen">
-      <summary>{{ t.advanced }}</summary>
-      <p class="hint">
-        @if (settings.hasKlipyKey && !settings.ownKlipyKey) {
-          {{ t.keyIncluded }}
-        } @else {
-          {{ t.ownKeys }}
-        }
-      </p>
-      @for (provider of providers; track provider.id) {
-        <section [attr.aria-labelledby]="'key-title-' + provider.id">
-          <h2 [id]="'key-title-' + provider.id">{{ t.key(provider.name) }}</h2>
-          @if (settings[provider.saved]) {
-            <div class="line">
-              <span>{{ t.keySaved }}</span>
+    @switch (view()) {
+      @case ('main') {
+        <div class="card">
+          <section aria-labelledby="shortcut-title">
+            <div class="row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="6" width="18" height="12" rx="2" />
+                <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+              </svg>
+              <div class="name">
+                <h2 id="shortcut-title">{{ t.shortcut }}</h2>
+                <span class="hint keys">{{
+                  (recording() ? heldKeys() : shortcutKeys()).join(' + ') || '…'
+                }}</span>
+              </div>
               <button
                 type="button"
                 class="secondary"
-                [attr.aria-label]="t.deleteKeyOf(provider.name)"
-                (click)="backButton.focus(); deleteKey(provider.id)"
+                (click)="startRecording()"
+                (keydown)="onRecorderKeydown($event)"
+                (blur)="recording.set(false)"
               >
-                {{ t.deleteKey }}
+                {{ recording() ? t.pressKeys : t.change }}
               </button>
             </div>
-          }
-          <form class="line" (submit)="saveKey($event, provider.id, key)">
-            <input
-              #key
-              type="password"
-              autocomplete="off"
-              [attr.aria-label]="
-                settings[provider.saved] ? t.newKey(provider.name) : t.key(provider.name)
-              "
-              [placeholder]="settings[provider.saved] ? t.replaceKey : t.pasteKey"
-            />
-            <button type="submit" class="secondary" [attr.aria-label]="t.saveKeyOf(provider.name)">
-              {{ texts().save }}
-            </button>
-          </form>
-          <p class="hint">
-            {{ t.getKey }} <span class="selectable">{{ provider.site }}</span>
-          </p>
-          <p class="error" role="alert">{{ errorFor(provider.id) }}</p>
-        </section>
-      }
-    </details>
+            <p class="error note" role="alert">{{ errorFor('shortcut') }}</p>
+          </section>
 
-    <p class="hint">{{ t.keys }}</p>
-    <p class="hint selectable">StickyPicky {{ settings.version }}</p>
+          <section aria-labelledby="folder-title">
+            <div class="row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17z"
+                />
+              </svg>
+              <div class="name">
+                <h2 id="folder-title">{{ t.folder }}</h2>
+                <span class="hint selectable">{{ settings.folder ?? t.noFolder }}</span>
+              </div>
+              <button
+                type="button"
+                class="secondary"
+                [attr.aria-label]="texts().chooseFolder"
+                (click)="chooseFolder()"
+              >
+                {{ t.choose }}
+              </button>
+            </div>
+            <p class="error note" role="alert">{{ errorFor('folder') }}</p>
+          </section>
+        </div>
+
+        <div class="card">
+          <section>
+            <label class="row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v8M7.5 6.800a7.5 7.5 0 1 0 9 0" />
+              </svg>
+              <span class="name">{{ t.autostart }}</span>
+              <input
+                #autostart
+                type="checkbox"
+                role="switch"
+                [checked]="settings.autostart"
+                (change)="setAutostart(autostart)"
+              />
+            </label>
+            <p class="error note" role="alert">{{ errorFor('autostart') }}</p>
+          </section>
+
+          <button type="button" class="row" data-view="language" (click)="open('language')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" />
+              <path
+                d="M3.5 12h17M12 3.500c2.5 2.5 3.5 5.3 3.5 8.500s-1 6-3.5 8.500c-2.5-2.5-3.5-5.3-3.5-8.500s1-6 3.5-8.500z"
+              />
+            </svg>
+            <span class="name">{{ t.language }}</span>
+            <span class="hint">{{ languageName() }}</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+          </button>
+
+          <button type="button" class="row" data-view="keys" (click)="open('keys')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="8" cy="15.5" r="4" />
+              <path d="m11 12.5 8.5-8.500M16 7.500l3 3" />
+            </svg>
+            <span class="name">{{ t.searchKeys }}</span>
+            <span class="hint">{{ keysStatus() }}</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Last, so that nothing moves under the pointer when a click ends the recording. -->
+        <p class="hint note" aria-live="polite">{{ recording() ? t.shortcutHint : '' }}</p>
+        @if (!recording()) {
+          <p class="hint note selectable">StickyPicky {{ settings.version }}</p>
+        }
+      }
+      @case ('language') {
+        <div class="card" role="group" [attr.aria-label]="t.language">
+          @for (item of languages; track item.id) {
+            <button
+              type="button"
+              class="row"
+              [attr.aria-pressed]="item.id === settings.languageChoice"
+              (click)="chooseLanguage(item.id)"
+            >
+              <span class="name">
+                <span [attr.lang]="item.id">{{ item.name ?? t.automatic }}</span>
+                @if (!item.id) {
+                  <span class="hint">{{ t.languageHint }}</span>
+                }
+              </span>
+              @if (item.id === settings.languageChoice) {
+                <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m5 12.5 4.5 4.500L19 7.5" />
+                </svg>
+              }
+            </button>
+          }
+        </div>
+        <p class="error note" role="alert">{{ errorFor('language') }}</p>
+      }
+      @case ('keys') {
+        <p class="hint note">
+          @if (settings.hasKlipyKey && !settings.ownKlipyKey) {
+            {{ t.keyIncluded }}
+          } @else {
+            {{ t.ownKeys }}
+          }
+        </p>
+        @for (provider of providers; track provider.id) {
+          <section class="card key" [attr.aria-labelledby]="'key-title-' + provider.id">
+            <h2 [id]="'key-title-' + provider.id">{{ t.key(provider.name) }}</h2>
+            @if (settings[provider.saved]) {
+              <div class="line">
+                <span class="hint">{{ t.keySaved }}</span>
+                <button
+                  type="button"
+                  class="secondary"
+                  [attr.aria-label]="t.deleteKeyOf(provider.name)"
+                  (click)="backButton.focus(); deleteKey(provider.id)"
+                >
+                  {{ t.deleteKey }}
+                </button>
+              </div>
+            }
+            <form class="line" (submit)="saveKey($event, provider.id, key)">
+              <input
+                #key
+                type="password"
+                autocomplete="off"
+                [attr.aria-label]="
+                  settings[provider.saved] ? t.newKey(provider.name) : t.key(provider.name)
+                "
+                [placeholder]="settings[provider.saved] ? t.replaceKey : t.pasteKey"
+              />
+              <button
+                type="submit"
+                class="secondary"
+                [attr.aria-label]="t.saveKeyOf(provider.name)"
+              >
+                {{ texts().save }}
+              </button>
+            </form>
+            <p class="hint">
+              {{ t.getKey }} <span class="selectable">{{ provider.site }}</span>
+            </p>
+            <p class="error" role="alert">{{ errorFor(provider.id) }}</p>
+          </section>
+        }
+      }
+    }
   </div>
 } @else if (store.error()) {
   <div class="body">

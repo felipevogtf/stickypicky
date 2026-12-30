@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   inject,
@@ -16,6 +17,7 @@ import { StickerApi } from '../../core/sticker-api';
 import { texts } from '../../core/texts';
 import { heldModifiers, keycaps, toAccelerator } from './accelerator';
 
+type View = 'main' | 'language' | 'keys';
 type Field = 'shortcut' | 'folder' | 'autostart' | 'language' | Provider;
 
 @Component({
@@ -23,10 +25,12 @@ type Field = 'shortcut' | 'folder' | 'autostart' | 'language' | Provider;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
-  host: { '(keydown.escape)': 'back.emit()' },
+  host: { '(keydown.escape)': 'goBack()' },
 })
 export class Settings {
   private readonly api = inject(StickerApi);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(SettingsStore);
 
   protected readonly providers = [
@@ -45,8 +49,25 @@ export class Settings {
   readonly back = output<void>();
   private readonly backButton = viewChild.required<ElementRef<HTMLButtonElement>>('backButton');
 
-  /** Decided once: it must not close by itself after saving a key. */
-  protected readonly advancedOpen = this.store.settings()?.hasKlipyKey === false;
+  protected readonly view = signal<View>('main');
+  protected readonly title = computed(() => {
+    const { settings, options } = texts();
+    return { main: settings, language: options.language, keys: options.searchKeys }[this.view()];
+  });
+  protected readonly languageName = computed(() => {
+    const choice = this.store.settings()?.languageChoice ?? null;
+    return this.languages.find(({ id }) => id === choice)?.name ?? texts().options.automatic;
+  });
+  protected readonly keysStatus = computed(() => {
+    const settings = this.store.settings();
+    const names = [settings?.hasKlipyKey && 'KLIPY', settings?.hasGiphyKey && 'GIPHY'].filter(
+      Boolean,
+    );
+    if (!names.length) return texts().options.keyMissing;
+    if (names.length === 1 && settings?.hasKlipyKey && !settings.ownKlipyKey)
+      return texts().options.klipyIncluded;
+    return names.join(' · ');
+  });
 
   protected readonly recording = signal(false);
   protected readonly held = signal<string[]>([]);
@@ -60,6 +81,27 @@ export class Settings {
 
   constructor() {
     afterNextRender(() => this.backButton().nativeElement.focus());
+  }
+
+  /** The row that opened the view is gone while it shows, so the focus goes and comes back by hand. */
+  protected open(view: View): void {
+    this.failure.set(null);
+    this.view.set(view);
+    this.backButton().nativeElement.focus();
+  }
+
+  protected goBack(): void {
+    const from = this.view();
+    if (from === 'main') {
+      this.back.emit();
+      return;
+    }
+    this.failure.set(null);
+    this.view.set('main');
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`[data-view=${from}]`)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected errorFor(field: Field): string {

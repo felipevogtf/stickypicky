@@ -27,7 +27,7 @@ The app uses the clipboard to paste the sticker you choose, and reads a picture 
 
 ## Deleting your data
 
-First delete your keys in **Settings > Advanced**, because Windows keeps them. Then uninstall the app. If you installed it from GitHub, tick the option to delete the app data. Your sticker folder is never deleted.
+First delete your keys in **Settings > Search keys**, because Windows keeps them. Then uninstall the app. If you installed it from GitHub, tick the option to delete the app data. Your sticker folder is never deleted.
 
 ## Contact and reports
 

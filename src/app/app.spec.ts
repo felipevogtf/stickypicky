@@ -113,6 +113,18 @@ describe('App', () => {
       expect(behind.contains(document.activeElement)).toBe(true);
     });
 
+    it('opens the settings from the tray on their first view', async () => {
+      openSettings.forEach((handler) => handler());
+      await settle();
+      find('[data-view="language"]').click();
+      await settle();
+      // The tray shows the panel and asks for the settings back to back.
+      shown.forEach((handler) => handler());
+      openSettings.forEach((handler) => handler());
+      await settle();
+      expect(find('app-settings h1').textContent).toBe('Ajustes');
+    });
+
     it('takes the accent color of Windows', () => {
       const root = document.documentElement.style;
       expect(root.getPropertyValue('--windows-accent')).toBe('#3f3f3f');

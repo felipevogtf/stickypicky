@@ -75,7 +75,7 @@
    You can also [build it yourself](#build-from-source).
 4. The panel opens the first time. After that, StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
 
-To uninstall it, first delete any key you added in **Settings > Advanced** (**Delete key**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
+To uninstall it, first delete any key you added in **Settings > Search keys** (**Delete key**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
 and tick the option to delete the app data.
 
 ## Set up
@@ -104,7 +104,7 @@ A key of your own adds GIPHY, or replaces the KLIPY one that the app includes.
 
 1. Create an account on the provider's site and create an app there. On GIPHY, choose **API**, not SDK.
 2. Copy the key.
-3. In StickyPicky, open the gear icon (**Settings**), then **Advanced**, paste it under **KLIPY key** or **GIPHY key**, and choose **Save**.
+3. In StickyPicky, open the gear icon (**Settings**), then **Search keys**, paste it under **KLIPY key** or **GIPHY key**, and choose **Save**.
 
 With a GIPHY key saved, a KLIPY / GIPHY selector appears in the Stickers and GIFs tabs.
 
