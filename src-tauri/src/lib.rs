@@ -10,12 +10,12 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_autostart::MacosLauncher;
 
 use commands::{lock, AppState, Library};
 use platform::focus::FocusTarget;
 use platform::tray::{self, TrayAction};
-use platform::{hotkey, window};
+use platform::{autostart, hotkey, window};
 
 fn on_hotkey(app: &AppHandle) {
     let start = Instant::now();
@@ -54,8 +54,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let shortcut = library.shortcut();
     app.manage(library);
 
-    let autostart = app.autolaunch().is_enabled().unwrap_or(false);
-    tray::create(app, autostart, on_tray)?;
+    tray::create(app, autostart::enabled(app), on_tray)?;
     // A taken shortcut must not stop the app: the tray stays usable and Ajustes shows the error.
     if let Err(error) = hotkey::register(app, &shortcut) {
         *lock(&app.state::<AppState>().shortcut_error) = Some(error);

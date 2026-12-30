@@ -134,7 +134,7 @@ Visto en el cuadro de mensaje, antes de enviar, salvo la animación en Slack; lo
 
 ## Privacidad
 
-- Sin cuenta, sin telemetría y sin servidor nuestro.
+- Sin cuenta, sin telemetría y sin servidor nuestro. Este es el resumen de la [política de privacidad](PRIVACY.es.md).
 - **Desde el primer inicio**, la app le pide las tendencias a KLIPY, o a GIPHY si lo elegiste: al iniciar y al abrir el panel. Tus búsquedas van directo a ese buscador desde tu
   PC. Las vistas previas se cargan desde sus servidores y no quedan en el disco.
 - **Lo que escribes en Inicio también se envía a ese buscador.** Para buscar solo en tu carpeta, usa la pestaña **Míos**.
@@ -173,7 +173,7 @@ npx tauri dev
 
 El repositorio no trae la clave de KLIPY: agrega la tuya en la app, o define `STICKYPICKY_KLIPY_KEY` antes de compilar para incluirla.
 
-`npx tauri build` deja el instalador en `src-tauri\target\release\bundle\nsis`, y `scripts\check.ps1` corre todas las revisiones (necesita PowerShell 7).
+`npx tauri build` deja el instalador en `src-tauri\target\release\bundle\nsis`. Después, `scripts\msix.ps1` crea el paquete para Microsoft Store en `bundle\msix` (necesita el SDK de Windows), y `scripts\check.ps1` corre todas las revisiones (necesita PowerShell 7).
 La estructura del código está explicada, en inglés, en [docs/architecture.md](docs/architecture.md). Los avisos de errores y los pull requests son bienvenidos.
 
 ## Licencia

@@ -32,6 +32,14 @@ jobs:
         run: |
           if (-not $env:STICKYPICKY_KLIPY_KEY) { throw 'Add the repository secret STICKYPICKY_KLIPY_KEY first' }
           npx tauri build
+      - name: Pack for Microsoft Store
+        run: ./scripts/msix.ps1
+      # Not in the release: it does not install until the Store signs it.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: microsoft-store
+          path: src-tauri/target/release/bundle/msix/*.msix
+          if-no-files-found: error
       - name: Leave the installer in a draft release
         env:
           GH_TOKEN: ${{ github.token }}

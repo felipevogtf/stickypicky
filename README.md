@@ -141,7 +141,7 @@ Seen in the message box, before sending, except the Slack animation; animations 
 
 ## Privacy
 
-- No account, no telemetry and no server of ours.
+- No account, no telemetry and no server of ours. This is the summary of the [privacy policy](PRIVACY.md).
 - **From the first start**, the app asks KLIPY, or GIPHY if you chose it, for what is trending: when it starts and when you open the panel. Your searches go straight to that provider from your PC.
   Previews load from its servers and are not kept on disk.
 - **What you type on the home tab is also sent to that provider.** To search only your own folder, use the **Míos** tab.
@@ -189,6 +189,7 @@ The repository has no KLIPY key: add your own in the app, or set `STICKYPICKY_KL
 | `scripts\check.ps1` | Format, lint, tests and build. Needs PowerShell 7 |
 | `node scripts\licenses.mjs` | Third-party notices for the installer. Run it when dependencies change |
 | `npx tauri build` | Installer in `src-tauri\target\release\bundle\nsis` |
+| `scripts\msix.ps1` | After the build, the package for Microsoft Store in `src-tauri\target\release\bundle\msix` (needs the Windows SDK) |
 
 StickyPicky is built with Rust, Tauri 2 and Angular 21. The background is removed with [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache 2.0). The structure and the reasons behind it are in [docs/architecture.md](docs/architecture.md).
 
