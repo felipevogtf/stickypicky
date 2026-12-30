@@ -27,7 +27,7 @@ La app usa el portapapeles para pegar el sticker que eliges, y solo lee una imag
 
 ## Cómo borrar tus datos
 
-Primero borra tus claves en **Ajustes > Avanzado**, porque Windows las conserva. Después desinstala la app. Si la instalaste desde GitHub, marca la opción de borrar los datos. Tu carpeta de stickers nunca se borra.
+Primero borra tus claves en **Ajustes > Claves de búsqueda**, porque Windows las conserva. Después desinstala la app. Si la instalaste desde GitHub, marca la opción de borrar los datos. Tu carpeta de stickers nunca se borra.
 
 ## Contacto y reportes
 

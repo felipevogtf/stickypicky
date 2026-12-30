@@ -65,7 +65,8 @@ export class App {
     const api = inject(StickerApi);
     // Every opening starts on the stickers; the tray sends `open-settings` right after showing.
     void api.onPanelShown(() => this.closeSettings());
-    void api.onOpenSettings(() => this.inSettings.set(true));
+    // After the render that closes them, so that they never reopen on an inner view.
+    void api.onOpenSettings(() => this.afterRender(() => this.inSettings.set(true)));
   }
 
   /** Focus waits for the render: a hidden view cannot take it. */

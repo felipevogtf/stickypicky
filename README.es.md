@@ -68,7 +68,7 @@
    **Ejecutar de todas formas**. También puedes [compilarlo tú](#compilar).
 4. La primera vez se abre el panel. Después, StickyPicky queda en la bandeja del sistema. Ábrelo con <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>
 
-Para desinstalarlo, primero borra las claves que hayas agregado en **Ajustes > Avanzado** (**Borrar clave**), porque si no Windows las conserva. Luego ve a
+Para desinstalarlo, primero borra las claves que hayas agregado en **Ajustes > Claves de búsqueda** (**Borrar clave**), porque si no Windows las conserva. Luego ve a
 **Configuración > Aplicaciones > Aplicaciones instaladas** y marca la opción de borrar los datos de la app.
 
 ## Configuración
@@ -97,7 +97,7 @@ Una clave tuya agrega GIPHY, o reemplaza la de KLIPY que trae la app.
 
 1. Crea una cuenta en el sitio y, dentro, una app. En GIPHY elige **API**, no SDK.
 2. Copia la clave.
-3. En StickyPicky abre **Ajustes** (el engranaje) y luego **Avanzado**, pégala en **Clave de KLIPY** o **Clave de GIPHY** y presiona **Guardar**.
+3. En StickyPicky abre **Ajustes** (el engranaje) y luego **Claves de búsqueda**, pégala en **Clave de KLIPY** o **Clave de GIPHY** y presiona **Guardar**.
 
 Con una clave de GIPHY aparece un selector KLIPY / GIPHY en las pestañas Stickers y GIF.
 
