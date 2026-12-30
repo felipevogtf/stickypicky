@@ -97,6 +97,8 @@
       [sections]="sections()"
       [active]="active()"
       [listKey]="listKey()"
+      [creatable]="creatable()"
+      (createRequested)="makerRequested.emit(null)"
       (chosen)="use($event, 'paste'); focusSearch()"
       (favoriteToggled)="toggleFavorite($event)"
     />

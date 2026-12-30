@@ -1,0 +1,90 @@
+<header>
+  <button #backButton type="button" class="icon" aria-label="Volver" (click)="back.emit()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+  </button>
+  <h1>Crear sticker</h1>
+  @if (changed()) {
+    <button
+      #undoButton
+      type="button"
+      class="icon undo"
+      aria-label="Deshacer"
+      title="Deshacer"
+      (click)="restore()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10" />
+      </svg>
+    </button>
+  }
+</header>
+
+<div class="empty" [hidden]="!!size()">
+  <div class="zone">
+    <p>Arrastra una imagen aquí</p>
+    <p class="hint">o pégala con Ctrl + V</p>
+    <button type="button" class="primary" (click)="picker.click()">Elegir imagen</button>
+    <input
+      #picker
+      type="file"
+      hidden
+      accept="image/png,image/jpeg,image/webp,image/gif"
+      (change)="onFile(picker)"
+    />
+  </div>
+  <p class="hint">El panel queda abierto mientras creas.</p>
+</div>
+
+<div class="editor" [hidden]="!size()">
+  <div
+    class="stage"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="cancelStroke()"
+  >
+    <div class="fit">
+      <canvas #view role="img" aria-label="Imagen del sticker"></canvas>
+      @if (size(); as size) {
+        <svg [attr.viewBox]="'0 0 ' + size.width + ' ' + size.height" aria-hidden="true">
+          <path class="halo" [attr.d]="outline()" />
+          <path class="dash" [attr.d]="outline()" />
+        </svg>
+      }
+    </div>
+  </div>
+
+  <div class="tools" role="group" aria-label="Herramientas">
+    @for (item of tools; track item.id) {
+      <button
+        #toolButton
+        type="button"
+        [attr.aria-pressed]="tool() === item.id"
+        (click)="tool.set(item.id)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
+        <span>{{ item.label }}</span>
+      </button>
+    }
+  </div>
+
+  <form (submit)="save($event)">
+    <input
+      #nameBox
+      type="text"
+      aria-label="Nombre"
+      placeholder="Nombre"
+      maxlength="80"
+      autocomplete="off"
+      spellcheck="false"
+      [value]="name()"
+      (input)="name.set(nameBox.value)"
+    />
+    <button type="submit" class="primary" [attr.aria-disabled]="saving()">Guardar</button>
+  </form>
+</div>
+
+@if (message()) {
+  <p class="notice" aria-hidden="true">{{ message() }}</p>
+}
+<p class="sr-only" aria-live="polite">{{ message() }}</p>

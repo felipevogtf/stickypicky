@@ -1,7 +1,7 @@
 //! Stickers from the folder the user chose.
 
 use std::fs::{self, File};
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
@@ -12,6 +12,9 @@ const EXTENSIONS: [&str; 5] = ["png", "webp", "gif", "jpg", "jpeg"];
 // shortcut: the scan stops at 5000 stickers (or 50 000 entries); add an index when a collection outgrows it.
 const MAX_FILES: usize = 5000;
 const MAX_ENTRIES: usize = 50_000;
+/// In characters, without the extension or the number that avoids a repeated name.
+const MAX_NAME: usize = 80;
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 struct Found {
     /// Path relative to the folder, with `/`.
@@ -163,6 +166,87 @@ pub fn list(folder: Option<&Path>, query: &str) -> Result<Vec<Sticker>, AppError
     Ok(found.into_iter().map(to_sticker).collect())
 }
 
+/// Windows gives these names to devices, whatever the extension.
+fn reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_ascii_uppercase();
+    let port = stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"));
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || port.is_some_and(|number| {
+        let mut digits = number.chars();
+        matches!(digits.next(), Some('0'..='9' | '¹' | '²' | '³')) && digits.next().is_none()
+    })
+}
+
+/// A file name, without extension, that stays inside the folder and that Windows accepts.
+/// The panel sends the name, so it is not trusted.
+fn safe_name(name: &str) -> String {
+    let mut name: String = name
+        .chars()
+        .filter(|&c| !c.is_control() && !"<>:\"/\\|?*".contains(c))
+        .collect();
+    name = name.trim_start().to_owned();
+    if reserved(&name) {
+        name.insert_str(0, "sticker-");
+    }
+    let name: String = name.chars().take(MAX_NAME).collect();
+    match name.trim_end_matches(['.', ' ']) {
+        "" => "sticker".to_owned(),
+        name => name.to_owned(),
+    }
+}
+
+/// Opens a file that did not exist: `name.png`, else `name-2.png`, `name-3.png`...
+fn create_new(folder: &Path, name: &str) -> io::Result<(String, File)> {
+    let mut id = format!("{name}.png");
+    let mut number = 1;
+    loop {
+        match File::options()
+            .write(true)
+            .create_new(true)
+            .open(folder.join(&id))
+        {
+            Ok(file) => return Ok((id, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                number += 1;
+                id = format!("{name}-{number}.png");
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Writes a new sticker at the top of the folder. Never replaces a file.
+pub fn save(folder: Option<&Path>, name: &str, png: &[u8]) -> Result<Sticker, AppError> {
+    let folder = folder
+        .filter(|folder| folder.is_dir())
+        .ok_or(AppError::FolderMissing)?;
+    if !png.starts_with(PNG_SIGNATURE) {
+        return Err(AppError::Unexpected("No se pudo leer la imagen."));
+    }
+    super::still::decode(png)?;
+    let failed = |error: io::Error| {
+        eprintln!("could not save the sticker: {error}");
+        AppError::Unexpected("No se pudo guardar el sticker.")
+    };
+    let (id, mut file) = create_new(folder, &safe_name(name)).map_err(failed)?;
+    let path = folder.join(&id);
+    match file.write_all(png).and_then(|()| file.metadata()) {
+        Ok(metadata) => Ok(to_sticker(Found::new(id, path, &metadata))),
+        Err(error) => {
+            drop(file);
+            if let Err(error) = fs::remove_file(&path) {
+                eprintln!("could not remove the partial sticker: {error}");
+            }
+            Err(failed(error))
+        }
+    }
+}
+
 pub fn sticker(folder: &Path, id: &str) -> Option<Sticker> {
     locate(folder, id).map(to_sticker)
 }
@@ -258,6 +342,74 @@ mod tests {
             resolve(Some(dir.path()), "a/moving.gif")?,
             ResolvedSticker::AsFile(dir.path().join("a").join("moving.gif"))
         );
+        Ok(())
+    }
+
+    fn png() -> image::ImageResult<Vec<u8>> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(2, 2).write_to(&mut bytes, image::ImageFormat::Png)?;
+        Ok(bytes.into_inner())
+    }
+
+    #[test]
+    fn saves_under_a_name_windows_accepts() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TestDir::new("local-save-names")?;
+        let long = "x".repeat(200);
+        for (name, expected) in [
+            ("Gato <feliz>: \"sí\"?*|\u{7}. . ", "Gato feliz sí"),
+            ("  ..  ", "sticker"),
+            ("", "sticker"),
+            ("con", "sticker-con"),
+            ("NUL.backup", "sticker-NUL.backup"),
+            ("Lpt1 ", "sticker-Lpt1"),
+            ("COM10", "COM10"),
+            (long.as_str(), &long[..MAX_NAME]),
+        ] {
+            assert_eq!(safe_name(name), expected, "{name:?}");
+        }
+        let saved = save(Some(dir.path()), "a?b", &png()?)?;
+        assert_eq!(saved.id, "ab.png");
+        assert_eq!(saved.title, "ab");
+        assert_eq!(fs::read(dir.path().join("ab.png"))?, png()?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_saved_name_cannot_leave_the_folder() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TestDir::new("local-save-escape")?;
+        let root = dir.path().join("stickers");
+        fs::create_dir_all(&root)?;
+        for name in ["..\\x", "../x", "C:\\x", "\\\\server\\x"] {
+            let saved = save(Some(&root), name, &png()?)?;
+            assert!(locate(&root, &saved.id).is_some(), "{name}");
+        }
+        assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn never_replaces_a_file() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TestDir::new("local-save-repeated")?;
+        write(dir.path(), "cat.png", b"mine")?;
+        assert_eq!(save(Some(dir.path()), "cat", &png()?)?.id, "cat-2.png");
+        assert_eq!(save(Some(dir.path()), "cat", &png()?)?.id, "cat-3.png");
+        assert_eq!(fs::read(dir.path().join("cat.png"))?, b"mine");
+        Ok(())
+    }
+
+    #[test]
+    fn saves_only_pngs_into_a_folder_that_exists() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TestDir::new("local-save-invalid")?;
+        let damaged = [PNG_SIGNATURE, b"broken"].concat();
+        for bytes in [b"not a picture".as_slice(), &samples::gif(1)?, &damaged] {
+            assert!(save(Some(dir.path()), "x", bytes).is_err());
+        }
+        assert_eq!(fs::read_dir(dir.path())?.count(), 0);
+        let gone = dir.path().join("gone");
+        for folder in [None, Some(gone.as_path())] {
+            let error = save(folder, "x", &png()?).err();
+            assert_eq!(error, Some(AppError::FolderMissing));
+        }
         Ok(())
     }
 

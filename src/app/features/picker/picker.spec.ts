@@ -482,6 +482,78 @@ describe('Picker', () => {
     expect(rendered()).toBe(500);
   });
 
+  it('offers to create a sticker first in Míos, even with the folder empty', async () => {
+    const create = () => find('[aria-label="Crear sticker"]');
+    const made = vi.fn<(image: Blob | null) => void>();
+    fixture.componentInstance.makerRequested.subscribe(made);
+    expect(create()).toBeNull();
+    await openTab('mine');
+    expect(create()!.closest('[role="listbox"], [role="group"]')).toBeNull();
+    expect(find('.cells')!.firstElementChild).toBe(create());
+    create()!.click();
+    expect(made).toHaveBeenCalledWith(null);
+    type('a');
+    await settle();
+    expect(create()).toBeNull();
+    api.listLocal.mockResolvedValue([]);
+    type('');
+    await settle();
+    expect(create()).not.toBeNull();
+    expect(find('.status')!.textContent!.trim()).toBe(
+      'Tu carpeta está vacía. Crea un sticker o agrega imágenes.',
+    );
+    api.listLocal.mockRejectedValue({ code: 'folderMissing', message: '' });
+    await openTab('home');
+    await openTab('mine');
+    showPanel();
+    await settle();
+    await openTab('mine');
+    expect(create()).toBeNull();
+  });
+
+  it('moves with the arrows next to the create button', async () => {
+    api.listLocal.mockResolvedValue(ids('s', 8).map((id) => sticker(id)));
+    await openTab('mine');
+    // Rows: create + 0 1 2, then 3 4 5 6, then 7.
+    for (const [key, expected] of [
+      ['ArrowDown', 0],
+      ['ArrowDown', 4],
+      ['ArrowLeft', 3],
+      ['ArrowUp', 0],
+      ['ArrowRight', 1],
+      ['ArrowDown', 5],
+      ['ArrowDown', 7],
+    ] as const) {
+      press(key);
+      await settle();
+      expect(activeId()).toBe(`sticker-${expected}`);
+    }
+  });
+
+  it('takes a pasted picture to the maker, and leaves pasted text alone', async () => {
+    const made = vi.fn<(image: Blob | null) => void>();
+    fixture.componentInstance.makerRequested.subscribe(made);
+    const image = new File(['x'], 'image.png', { type: 'image/png' });
+    const paste = (files: File[], text = '') => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.assign(event, { clipboardData: { files, getData: () => text } });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(paste([], 'cat')).toBe(false);
+    expect(paste([image], 'cat')).toBe(false);
+    expect(made).not.toHaveBeenCalled();
+    expect(paste([image])).toBe(true);
+    expect(made).toHaveBeenCalledWith(image);
+
+    TestBed.inject(SettingsStore).apply({ ...settings, folder: null });
+    await settle();
+    expect(paste([image])).toBe(true);
+    await settle();
+    expect(announced()).toBe('Elige una carpeta para crear stickers.');
+    expect(made).toHaveBeenCalledTimes(1);
+  });
+
   it('filters local favorites by every word, ignoring accents', async () => {
     api.listFavorites.mockResolvedValue({
       local: [{ ...sticker('gatos/a'), title: 'Canción feliz' }, sticker('b')],

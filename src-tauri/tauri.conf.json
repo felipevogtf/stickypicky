@@ -26,6 +26,7 @@
         "shadow": true,
         "transparent": true,
         "incognito": true,
+        "dragDropEnabled": false,
         "windowEffects": { "effects": ["acrylic"] }
       }
     ],

@@ -1,0 +1,330 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { errorText } from '../../core/app-error';
+import { AppError, Sticker } from '../../core/models';
+import { StickerApi } from '../../core/sticker-api';
+import {
+  Point,
+  Rect,
+  Size,
+  contain,
+  fitSize,
+  pointBounds,
+  toImagePoint,
+  visibleBounds,
+  whole,
+} from './crop';
+
+type Tool = 'pencil' | 'frame';
+
+/** Longer side of the picture while it is being cut. */
+const WORKING_SIDE = 1024;
+/** Longer side of the saved sticker. */
+const STICKER_SIDE = 512;
+/** A selection narrower than this on screen is a slip of the hand. */
+const MIN_SELECTION = 8;
+const UNREADABLE = 'No se pudo leer la imagen.';
+
+/** Resizes `target` and fills it with a part of `source`. */
+function draw(
+  target: HTMLCanvasElement,
+  source: CanvasImageSource,
+  from: Rect,
+  size: Size = from,
+): HTMLCanvasElement {
+  target.width = size.width;
+  target.height = size.height;
+  const context = target.getContext('2d')!;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, from.x, from.y, from.width, from.height, 0, 0, size.width, size.height);
+  return target;
+}
+
+const copy = (source: CanvasImageSource, from: Rect, size?: Size) =>
+  draw(document.createElement('canvas'), source, from, size);
+
+@Component({
+  selector: 'app-maker',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './maker.html',
+  styleUrl: './maker.scss',
+  host: {
+    '[class.dragging]': 'dragging()',
+    '(dragover)': 'onDragOver($event)',
+    '(dragleave)': 'onDragLeave($event)',
+    '(drop)': 'onDrop($event)',
+    // On the document: nothing inside may have the focus.
+    '(document:paste)': 'onPaste($event)',
+    '(document:keydown.escape)': 'onEscape($event)',
+  },
+})
+export class Maker {
+  private readonly api = inject(StickerApi);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** A pasted picture to start with. */
+  readonly image = input<Blob | null>(null);
+  readonly back = output<void>();
+  readonly saved = output<Sticker>();
+
+  private readonly backButton = viewChild.required<ElementRef<HTMLButtonElement>>('backButton');
+  private readonly undoButton = viewChild<ElementRef<HTMLButtonElement>>('undoButton');
+  private readonly toolButtons = viewChildren<ElementRef<HTMLButtonElement>>('toolButton');
+  private readonly view = viewChild.required<ElementRef<HTMLCanvasElement>>('view');
+
+  protected readonly tools: { id: Tool; label: string; icon: string }[] = [
+    { id: 'pencil', label: 'Lápiz', icon: 'M4 20l1-5L16 4l4 4L9 19zm10-14 4 4' },
+    { id: 'frame', label: 'Marco', icon: 'M7 3v14h14M3 7h14v14' },
+  ];
+  protected readonly tool = signal<Tool>('pencil');
+  /** Of the picture on screen; `null` until there is one. */
+  protected readonly size = signal<Size | null>(null);
+  protected readonly changed = signal(false);
+  protected readonly name = signal('');
+  protected readonly message = signal('');
+  protected readonly dragging = signal(false);
+  protected readonly saving = signal(false);
+  /** What the pointer has drawn, in image pixels. */
+  private readonly stroke = signal<Point[]>([]);
+  protected readonly outline = computed(() => {
+    const points = this.stroke();
+    if (points.length < 2) return '';
+    if (this.tool() === 'pencil') return 'M' + points.map(({ x, y }) => `${x} ${y}`).join('L');
+    const { x, y, width, height } = pointBounds(points);
+    return `M${x} ${y}h${width}v${height}h${-width}z`;
+  });
+
+  private original?: HTMLCanvasElement;
+  private pointer: number | null = null;
+  private latestLoad = 0;
+  private closed = false;
+
+  constructor() {
+    void this.keepOpen(true);
+    inject(DestroyRef).onDestroy(() => {
+      this.closed = true;
+      this.latestLoad++;
+      void this.keepOpen(false);
+    });
+    afterNextRender(() => {
+      this.focus();
+      const image = this.image();
+      if (image) void this.load(image, '');
+    });
+  }
+
+  /** Puts the focus inside, unless it is there already. */
+  focus(): void {
+    if (this.host.nativeElement.contains(document.activeElement)) return;
+    const first = this.size() ? this.toolButtons()[0] : this.backButton();
+    first.nativeElement.focus();
+  }
+
+  protected onFile(picker: HTMLInputElement): void {
+    this.take(picker.files, true);
+    // So that choosing the same file again is a change.
+    picker.value = '';
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  protected onDragLeave(event: DragEvent): void {
+    // Also fired when moving between children.
+    if (!this.host.nativeElement.contains(event.relatedTarget as Node | null)) {
+      this.dragging.set(false);
+    }
+  }
+
+  protected onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    this.take(event.dataTransfer?.files, true);
+  }
+
+  protected onPaste(event: ClipboardEvent): void {
+    const files = event.clipboardData?.files;
+    // Without files it is text, for the name. Hidden, the settings are in front.
+    if (!files?.length || this.host.nativeElement.hidden) return;
+    event.preventDefault();
+    this.take(files, false);
+  }
+
+  protected onEscape(event: Event): void {
+    if (this.host.nativeElement.hidden) return;
+    event.preventDefault();
+    if (this.pointer === null) this.back.emit();
+    else this.cancelStroke();
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || this.pointer !== null) return;
+    event.preventDefault();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    this.pointer = event.pointerId;
+    this.message.set('');
+    this.stroke.set([this.imagePoint(event)]);
+  }
+
+  protected onPointerMove(event: PointerEvent): void {
+    if (event.pointerId !== this.pointer) return;
+    const point = this.imagePoint(event);
+    this.stroke.update((points) =>
+      this.tool() === 'frame' ? [points[0], point] : [...points, point],
+    );
+  }
+
+  protected onPointerUp(event: PointerEvent): void {
+    if (event.pointerId !== this.pointer) return;
+    this.onPointerMove(event);
+    const points = this.stroke();
+    this.cancelStroke();
+    this.cut(points);
+  }
+
+  protected cancelStroke(): void {
+    this.pointer = null;
+    this.stroke.set([]);
+  }
+
+  /** Shows the picture as it was loaded. */
+  protected restore(): void {
+    const original = this.original!;
+    // The undo button goes away with the changes, and must not take the focus with it.
+    if (document.activeElement && document.activeElement === this.undoButton()?.nativeElement) {
+      this.toolButtons()
+        .find((button) => button.nativeElement.getAttribute('aria-pressed') === 'true')
+        ?.nativeElement.focus();
+    }
+    this.cancelStroke();
+    draw(this.view().nativeElement, original, whole(original));
+    this.size.set(whole(original));
+    this.changed.set(false);
+    this.message.set('');
+  }
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.size() || this.saving()) return;
+    this.saving.set(true);
+    this.message.set('');
+    try {
+      const png = await this.toPng();
+      if (!png) {
+        this.message.set('No queda nada que guardar.');
+        return;
+      }
+      const sticker = await this.api.saveSticker(this.name().trim(), png);
+      if (!this.closed) this.saved.emit(sticker);
+    } catch (error) {
+      this.message.set(errorText(error as AppError));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private take(files: FileList | null | undefined, named: boolean): void {
+    const file = Array.from(files ?? []).find((file) => file.type.startsWith('image/'));
+    if (!file) {
+      this.message.set('Eso no es una imagen. Usa PNG, JPG, WebP o GIF.');
+      return;
+    }
+    // A pasted picture has a made-up name.
+    void this.load(file, named ? file.name.replace(/\.[^.]*$/, '') : '');
+  }
+
+  /** Only the latest picture asked for is shown. */
+  private async load(blob: Blob, name: string): Promise<void> {
+    const request = ++this.latestLoad;
+    this.message.set('');
+    let bitmap: ImageBitmap;
+    try {
+      // Upright: it follows the EXIF orientation of photos.
+      bitmap = await createImageBitmap(blob);
+    } catch {
+      if (request === this.latestLoad) this.message.set(UNREADABLE);
+      return;
+    }
+    try {
+      if (request !== this.latestLoad) return;
+      this.original = copy(bitmap, whole(bitmap), fitSize(bitmap, WORKING_SIDE));
+    } finally {
+      bitmap.close();
+    }
+    const first = !this.size();
+    this.name.set(name);
+    this.restore();
+    if (first) {
+      afterNextRender(() => this.toolButtons()[0].nativeElement.focus(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  private imagePoint(event: PointerEvent): Point {
+    const view = this.view().nativeElement;
+    const pointer = { x: event.clientX, y: event.clientY };
+    return toImagePoint(pointer, view.getBoundingClientRect(), view);
+  }
+
+  private cut(points: Point[]): void {
+    const view = this.view().nativeElement;
+    const box = pointBounds(points);
+    const { scale } = contain(view.getBoundingClientRect(), view);
+    if (Math.min(box.width, box.height) * scale < MIN_SELECTION) return;
+    if (this.tool() === 'frame') {
+      const part = copy(view, box);
+      draw(view, part, whole(part));
+      this.size.set(whole(part));
+    } else {
+      const context = view.getContext('2d')!;
+      context.save();
+      // Keeps only what is inside the outline.
+      context.globalCompositeOperation = 'destination-in';
+      context.beginPath();
+      for (const { x, y } of points) context.lineTo(x, y);
+      context.fill();
+      context.restore();
+    }
+    this.changed.set(true);
+  }
+
+  /** Without its transparent borders, or `null` when nothing is left. */
+  private async toPng(): Promise<Uint8Array | null> {
+    const view = this.view().nativeElement;
+    const { data } = view.getContext('2d')!.getImageData(0, 0, view.width, view.height);
+    const box = visibleBounds(data, view.width);
+    if (!box) return null;
+    const sticker = copy(view, box, fitSize(box, STICKER_SIDE));
+    const blob = await new Promise<Blob | null>((done) => sticker.toBlob(done, 'image/png'));
+    if (!blob) {
+      const error: AppError = { code: 'unexpected', message: 'No se pudo guardar el sticker.' };
+      throw error;
+    }
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  private async keepOpen(open: boolean): Promise<void> {
+    try {
+      await this.api.keepOpen(open);
+    } catch (error) {
+      this.message.set(errorText(error as AppError));
+    }
+  }
+}

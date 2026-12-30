@@ -59,6 +59,9 @@ export class StickerGrid {
   readonly active = input(-1);
   /** Identifies the list being shown; a new one is rendered from its first page. */
   readonly listKey = input('');
+  /** Puts the "Crear" button where the first sticker of the first section would be. */
+  readonly creatable = input(false);
+  readonly createRequested = output<void>();
   readonly chosen = output<Sticker>();
   readonly favoriteToggled = output<Sticker>();
 

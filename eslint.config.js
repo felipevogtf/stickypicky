@@ -52,10 +52,14 @@ module.exports = tseslint.config(
   // Las pantallas no se conocen entre sí ni hablan con Tauri.
   {
     files: ['src/app/features/picker/**/*.ts'],
-    rules: forbid('**/settings/**', '@tauri-apps/*'),
+    rules: forbid('**/settings/**', '**/maker/**', '@tauri-apps/*'),
   },
   {
     files: ['src/app/features/settings/**/*.ts'],
-    rules: forbid('**/picker/**', '@tauri-apps/*'),
+    rules: forbid('**/picker/**', '**/maker/**', '@tauri-apps/*'),
+  },
+  {
+    files: ['src/app/features/maker/**/*.ts'],
+    rules: forbid('**/picker/**', '**/settings/**', '@tauri-apps/*'),
   },
 );

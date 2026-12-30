@@ -27,6 +27,8 @@ pub struct AppState {
     pub shortcut_error: Mutex<Option<AppError>>,
     /// The panel must not hide while the folder dialog has the focus.
     pub dialog_open: AtomicBool,
+    /// The panel asks to stay when it loses the focus, while a sticker is being made.
+    pub keep_open: AtomicBool,
     /// Number of the latest `use_sticker`: it replaces the ones still waiting.
     requests: AtomicU64,
     /// One delivery at a time: they share the clipboard and the focus.
@@ -260,6 +262,15 @@ pub async fn list_local(app: AppHandle, query: String) -> Result<Vec<Sticker>, A
 }
 
 #[tauri::command]
+pub async fn save_sticker(app: AppHandle, name: String, png: Vec<u8>) -> Result<Sticker, AppError> {
+    blocking(move || {
+        let library = app.state::<Library>();
+        local::save(library.folder().as_deref(), &name, &png)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn search_online(
     library: State<'_, Library>,
     source: StickerSource,
@@ -470,6 +481,11 @@ pub fn set_provider(app: AppHandle, provider: Provider) -> Result<Settings, AppE
     app.state::<Library>()
         .save_settings(|saved| saved.provider = provider)?;
     Ok(get_settings(app.clone()))
+}
+
+#[tauri::command]
+pub fn keep_open(state: State<'_, AppState>, open: bool) {
+    state.keep_open.store(open, Ordering::SeqCst);
 }
 
 #[tauri::command]

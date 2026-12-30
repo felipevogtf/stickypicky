@@ -85,7 +85,8 @@ const awaiting = (feed: OnlineFeed) =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './picker.html',
   styleUrl: './picker.scss',
-  host: { '(keydown)': 'onKeydown($event)' },
+  // Paste lands on the body when nothing has the focus, so it is heard on the document.
+  host: { '(keydown)': 'onKeydown($event)', '(document:paste)': 'onPaste($event)' },
 })
 export class Picker {
   private readonly api = inject(StickerApi);
@@ -93,6 +94,7 @@ export class Picker {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly store = inject(SettingsStore);
   private readonly local = inject(LocalSearch);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly sets = {
     klipy: feedSet('klipy', 'klipyGif'),
     giphy: feedSet('giphy', 'giphyGif'),
@@ -111,6 +113,8 @@ export class Picker {
   protected readonly attribution = computed(() => ATTRIBUTION[this.provider()]);
 
   readonly settingsRequested = output<void>();
+  /** With the pasted picture, or `null` to start from nothing. */
+  readonly makerRequested = output<Blob | null>();
 
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private readonly grid = viewChild(StickerGrid);
@@ -165,6 +169,9 @@ export class Picker {
   protected readonly preparing = signal(false);
 
   private readonly folder = computed(() => this.store.settings()?.folder);
+  protected readonly creatable = computed(
+    () => this.tab() === 'mine' && !!this.folder() && !this.local.error() && !this.query().trim(),
+  );
   protected readonly placeholder = computed(() => {
     const text =
       this.tab() === 'home' && !this.folder()
@@ -314,6 +321,27 @@ export class Picker {
     box.select();
   }
 
+  /** Back from the maker: the new sticker is the first of Míos. */
+  showSaved(): void {
+    this.selectTab('mine');
+    this.query.set('');
+    this.loadLocal();
+    this.showNotice('Sticker guardado');
+    this.focusSearch();
+  }
+
+  protected onPaste(event: ClipboardEvent): void {
+    // Settings or the maker are in front.
+    if (this.host.nativeElement.hidden) return;
+    const data = event.clipboardData;
+    const image = Array.from(data?.files ?? []).find((file) => file.type.startsWith('image/'));
+    // Text goes to the search box, even when a picture comes with it.
+    if (!image || data?.getData('text/plain')) return;
+    event.preventDefault();
+    if (this.folder()) this.makerRequested.emit(image);
+    else this.showNotice('Elige una carpeta para crear stickers.');
+  }
+
   protected onInput(value: string): void {
     this.query.set(value);
     this.selected.set(null);
@@ -393,10 +421,15 @@ export class Picker {
       const modified = event.ctrlKey || event.shiftKey || event.altKey || event.metaKey;
       if (modified || (horizontal && active < 0 && this.query())) return;
       event.preventDefault();
+      // The create button takes the first cell, and the arrows skip it.
+      const shift = this.creatable() && this.stickers().length ? 1 : 0;
       const rows = this.sections().flatMap((section) =>
-        toRows(section.items, section.columns).map((row) => row.length),
+        toRows(shift ? [null, ...section.items] : section.items, section.columns).map(
+          (row) => row.length,
+        ),
       );
-      this.select(moveActive(rows, active, event.key as ArrowKey));
+      if (shift) rows[0]--;
+      this.select(moveActive(rows, active, event.key as ArrowKey, shift));
     }
   }
 
@@ -659,10 +692,7 @@ export class Picker {
     if (this.local.items().length) return null;
     return this.local.shownQuery()
       ? { text: 'Sin resultados.' }
-      : {
-          text: 'Tu carpeta está vacía. Agrega imágenes y vuelve a abrir el panel.',
-          action: choose,
-        };
+      : { text: 'Tu carpeta está vacía. Crea un sticker o agrega imágenes.' };
   }
 
   private exploreStatus(feed: OnlineFeed): Status | null {

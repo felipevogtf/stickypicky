@@ -5,6 +5,35 @@
   padding-block-end: 6px;
 }
 
+/* The options are laid out by `.cells`, next to the create button. */
+.group {
+  display: contents;
+}
+
+.create {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+
+  svg {
+    width: 24px;
+  }
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
 .cell {
   position: relative;
   aspect-ratio: 1;

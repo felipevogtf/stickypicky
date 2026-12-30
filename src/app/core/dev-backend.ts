@@ -60,6 +60,9 @@ function sticker(source: StickerSource, index: number): Sticker {
   };
 }
 
+/** Newest first, like the folder. */
+const saved: Sticker[] = [];
+
 const many = (source: StickerSource, from: number, count: number) =>
   Array.from({ length: count }, (_, i) => sticker(source, from + i));
 const fail = (code: AppError['code']): never => {
@@ -68,9 +71,23 @@ const fail = (code: AppError['code']): never => {
 
 const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_local: ({ query }) =>
-    state === 'empty' || state === 'nofolder'
-      ? []
-      : many('local', 1, 30).filter((s) => s.title.toLowerCase().includes(String(query))),
+    [...saved, ...(state === 'empty' || state === 'nofolder' ? [] : many('local', 1, 30))].filter(
+      (s) => s.title.toLowerCase().includes(String(query).toLowerCase()),
+    ),
+  save_sticker: ({ name, png }) => {
+    if (!settings.folder) fail('folderMissing');
+    const bytes = new Uint8Array(png as number[]);
+    const added: Sticker = {
+      source: 'local',
+      id: `saved-${saved.length + 1}`,
+      title: String(name) || 'sticker',
+      preview: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })),
+      favorite: false,
+    };
+    saved.unshift(added);
+    return added;
+  },
+  keep_open: () => undefined,
   search_online: ({ source, page, perPage }) => {
     if (state === 'offline') fail('offline');
     const size = Number(perPage);
