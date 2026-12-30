@@ -30,7 +30,7 @@
 - **Stickers and GIFs** from KLIPY as soon as you install it, with trending and search. GIPHY is optional.
 - **Your own stickers:** point it to a folder with PNG, WebP, GIF or JPG files, subfolders included.
 - **Sticker maker:** drop or paste a picture, remove its background with one click or cut it by hand, and save it to your folder. It all happens on your PC.
-- **Favorites**, keyboard control for searching and pasting, and light and dark themes.
+- **Favorites**, keyboard control for searching and pasting, and the light or dark mode and accent color of Windows.
 - **Light on your PC:** about 11 ms to show the window, and about 0.4 % of one CPU core while hidden. See [the measurements](docs/compatibility.md#performance).
 
 <table>
@@ -47,10 +47,18 @@
         <img src="docs/images/gifs-light.png" alt="GIF search tab with the KLIPY and GIPHY selector" width="260">
       </picture><br>GIFs
     </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/maker-dark.png">
+        <img src="docs/images/maker-light.png" alt="Sticker maker with the background of a cat photo removed" width="260">
+      </picture><br>Sticker maker
+    </td>
     <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-        <img src="docs/images/settings-light.png" alt="Settings with the shortcut, sticker folder and API keys" width="260">
+        <img src="docs/images/settings-light.png" alt="Settings with the shortcut, sticker folder and start with Windows" width="260">
       </picture><br>Settings
     </td>
   </tr>

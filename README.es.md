@@ -23,7 +23,7 @@
 - **Stickers y GIF** de KLIPY apenas la instalas, con tendencias y búsqueda. GIPHY es opcional.
 - **Tus propios stickers:** elige una carpeta con PNG, WebP, GIF o JPG, también con subcarpetas.
 - **Creador de stickers:** arrastra o pega una imagen, quítale el fondo con un clic o recórtala a mano, y guárdala en tu carpeta. Todo ocurre en tu PC.
-- **Favoritos**, búsqueda y pegado con el teclado y temas claro y oscuro.
+- **Favoritos**, búsqueda y pegado con el teclado y el modo claro u oscuro y el color de acento de Windows.
 - **Liviano:** muestra la ventana en unos 11 ms y oculto usa cerca del 0,4 % de un núcleo. Ver [las mediciones](docs/compatibility.md#performance).
 
 <table>
@@ -40,10 +40,18 @@
         <img src="docs/images/gifs-light.png" alt="Pestaña de GIF con el selector KLIPY y GIPHY" width="260">
       </picture><br>GIF
     </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/maker-dark.png">
+        <img src="docs/images/maker-light.png" alt="Creador de stickers con el fondo de la foto de un gato quitado" width="260">
+      </picture><br>Creador de stickers
+    </td>
     <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-        <img src="docs/images/settings-light.png" alt="Ajustes con el atajo, la carpeta y las claves" width="260">
+        <img src="docs/images/settings-light.png" alt="Ajustes con el atajo, la carpeta y el inicio con Windows" width="260">
       </picture><br>Ajustes
     </td>
   </tr>
