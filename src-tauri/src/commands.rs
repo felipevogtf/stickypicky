@@ -9,7 +9,6 @@ use image::ImageFormat;
 use tauri::ipc::Response;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::domain::{
@@ -17,7 +16,7 @@ use crate::domain::{
     Sticker, StickerPage, StickerSource, UseMode,
 };
 use crate::platform::focus::{self, FocusTarget};
-use crate::platform::{accent, clipboard, cutout, hotkey, paste, tray, window};
+use crate::platform::{accent, autostart, clipboard, cutout, hotkey, paste, tray, window};
 use crate::providers::giphy::Giphy;
 use crate::providers::klipy::Klipy;
 use crate::providers::{local, still, temp};
@@ -61,6 +60,11 @@ impl Library {
             klipy: Klipy::new(temp.clone())?,
             giphy: Giphy::new(temp)?,
         })
+    }
+
+    /// True only the first time the app runs.
+    pub fn first_run(&self) -> bool {
+        lock(&self.settings).create()
     }
 
     pub fn folder(&self) -> Option<PathBuf> {
@@ -387,13 +391,6 @@ pub fn set_favorite(
         .map_err(|error| unexpected("No se pudo guardar el favorito.", error))
 }
 
-fn autostart_enabled(app: &AppHandle) -> bool {
-    app.autolaunch().is_enabled().unwrap_or_else(|error| {
-        eprintln!("could not read the autostart entry: {error}");
-        false
-    })
-}
-
 #[tauri::command]
 pub fn get_settings(app: AppHandle) -> Settings {
     let library = app.state::<Library>();
@@ -408,7 +405,7 @@ pub fn get_settings(app: AppHandle) -> Settings {
         shortcut: library.shortcut(),
         shortcut_error: lock(&app.state::<AppState>().shortcut_error).clone(),
         folder,
-        autostart: autostart_enabled(&app),
+        autostart: autostart::enabled(&app),
         has_klipy_key,
         has_giphy_key,
         own_klipy_key: own_key(Provider::Klipy).is_ok_and(|key| key.is_some()),
@@ -469,17 +466,9 @@ pub async fn choose_folder(app: AppHandle) -> Result<Settings, AppError> {
 }
 
 pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), AppError> {
-    let autolaunch = app.autolaunch();
-    let result = if enabled {
-        autolaunch.enable()
-    } else if autostart_enabled(app) {
-        // Disabling a missing entry is an error.
-        autolaunch.disable()
-    } else {
-        Ok(())
-    };
-    tray::set_autostart_checked(app, autostart_enabled(app));
-    result.map_err(|error| unexpected("No se pudo cambiar el inicio con Windows.", error))
+    let result = autostart::set(app, enabled);
+    tray::set_autostart_checked(app, autostart::enabled(app));
+    result
 }
 
 #[tauri::command]
