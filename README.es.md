@@ -23,7 +23,7 @@
 - **Stickers y GIF** de KLIPY apenas la instalas, con tendencias y búsqueda. GIPHY es opcional.
 - **Tus propios stickers:** elige una carpeta con PNG, WebP, GIF o JPG, también con subcarpetas.
 - **Creador de stickers:** arrastra o pega una imagen, quítale el fondo con un clic o recórtala a mano, y guárdala en tu carpeta. Todo ocurre en tu PC.
-- **Favoritos**, manejo completo con el teclado y temas claro y oscuro.
+- **Favoritos**, búsqueda y pegado con el teclado y temas claro y oscuro.
 - **Liviano:** muestra la ventana en unos 11 ms y oculto usa cerca del 0,4 % de un núcleo. Ver [las mediciones](docs/compatibility.md#performance).
 
 <table>
@@ -127,7 +127,7 @@ Visto en el cuadro de mensaje, antes de enviar, salvo la animación en Slack; lo
 ## Privacidad
 
 - Sin cuenta, sin telemetría y sin servidor nuestro.
-- **Desde la primera vez que abres el panel**, la app le pide las tendencias a KLIPY, o a GIPHY si lo elegiste. Tus búsquedas van directo a ese buscador desde tu
+- **Desde el primer inicio**, la app le pide las tendencias a KLIPY, o a GIPHY si lo elegiste: al iniciar y al abrir el panel. Tus búsquedas van directo a ese buscador desde tu
   PC. Las vistas previas se cargan desde sus servidores y no quedan en el disco.
 - **Lo que escribes en Inicio también se envía a ese buscador.** Para buscar solo en tu carpeta, usa la pestaña **Míos**.
 - La pestaña Favoritos consulta a cada buscador del que tengas favoritos.

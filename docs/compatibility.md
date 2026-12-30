@@ -44,3 +44,5 @@ With a test window behind the panel, to make sure a held `Enter` never sends the
 | Hidden, private RAM | 29 MB |
 
 Measured on December 24, 2026 at commit `305486e`, before GIPHY was added, on a PC with 24 threads and for 10 to 15 seconds per state.
+
+Measured again on December 30, 2026 for 0.2.0, after making stickers and hiding the panel: 30 MB of private RAM and 0.8 % of one core over 12 seconds. Removing a background took about 0.4 s in the app.

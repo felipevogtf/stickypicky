@@ -64,8 +64,9 @@ describe('Maker', () => {
     send(host, 'drop', { dataTransfer: { files } });
     await settle();
   };
+  let text = '';
   const paste = async (...files: File[]) => {
-    send(document.body, 'paste', { clipboardData: { files } });
+    send(document.body, 'paste', { clipboardData: { files, getData: () => text } });
     await settle();
   };
   const escape = () =>
@@ -95,6 +96,7 @@ describe('Maker', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     alpha = 255;
+    text = '';
     api.keepOpen.mockResolvedValue(undefined);
     api.saveSticker.mockResolvedValue(sticker);
     decode.mockResolvedValue(bitmap(2048, 1024));
@@ -142,6 +144,11 @@ describe('Maker', () => {
     expect(nameBox().value).toBe('gato.feliz');
     await paste(file('image.png'));
     expect(nameBox().value).toBe('');
+    // Like a spreadsheet cell: the text is for the name.
+    text = 'Total';
+    decode.mockClear();
+    await paste(file('image.png'));
+    expect(decode).not.toHaveBeenCalled();
   });
 
   it('highlights a drag, and refuses what is not a picture', async () => {
@@ -238,7 +245,7 @@ describe('Maker', () => {
     await settle();
     expect(api.cutOut.mock.calls).toEqual([[PNG]]);
     expect(context.drawImage.mock.lastCall).toEqual([mask, 0, 0, 1024, 512]);
-    expect([message(), mask.close.mock.calls.length]).toEqual(['', 1]);
+    expect([message(), mask.close.mock.calls.length]).toEqual(['Fondo quitado.', 1]);
     button('Deshacer').click();
     await settle();
     expect(button('Deshacer')).toBeUndefined();
@@ -260,13 +267,17 @@ describe('Maker', () => {
     expect(message()).toBe('No se pudo quitar el fondo.');
   });
 
-  it('cancels the outline on Escape, and leaves on the next one', async () => {
+  it('cancels the outline on Escape, and warns before throwing the picture away', async () => {
     await create(file('a.png'));
     pointer('down', 100, 100);
     escape();
     expect(back).not.toHaveBeenCalled();
     pointer('up', 300, 300);
     expect(context.fill).not.toHaveBeenCalled();
+    escape();
+    await settle();
+    expect(back).not.toHaveBeenCalled();
+    expect(message()).toBe('Presiona Esc otra vez para descartar la imagen.');
     escape();
     expect(back).toHaveBeenCalledTimes(1);
   });
@@ -283,6 +294,21 @@ describe('Maker', () => {
     expect(api.saveSticker).toHaveBeenCalledWith('Mi gato', PNG);
     expect(context.drawImage.mock.lastCall!.slice(1)).toEqual([0, 0, 1024, 512, 0, 0, 512, 256]);
     expect(saved).toHaveBeenCalledWith(sticker);
+  });
+
+  it('does not leave or take another picture while saving', async () => {
+    await create(file('a.png'));
+    let finish!: (value: Sticker) => void;
+    api.saveSticker.mockImplementationOnce(() => new Promise((done) => (finish = done)));
+    await submit();
+    decode.mockClear();
+    await drop(file('b.png'));
+    button('Volver').click();
+    expect(decode).not.toHaveBeenCalled();
+    finish(sticker);
+    await settle();
+    expect(back).not.toHaveBeenCalled();
+    expect(saved).toHaveBeenCalledTimes(1);
   });
 
   it('does not save an empty picture, and shows why a save failed', async () => {

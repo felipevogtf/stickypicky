@@ -39,6 +39,7 @@ const CUTOUT_SIDE = 320;
 /** A selection narrower than this on screen is a slip of the hand. */
 const MIN_SELECTION = 8;
 const UNREADABLE = 'No se pudo leer la imagen.';
+const DISCARD = 'Presiona Esc otra vez para descartar la imagen.';
 
 /** Resizes `target` and fills it with a part of `source`. */
 function draw(
@@ -107,6 +108,8 @@ export class Maker {
   protected readonly changed = signal(false);
   protected readonly name = signal('');
   protected readonly message = signal('');
+  /** What just happened to the picture, for those who cannot see it. */
+  protected readonly outcome = signal('');
   protected readonly dragging = signal(false);
   protected readonly saving = signal(false);
   protected readonly removing = signal(false);
@@ -172,8 +175,9 @@ export class Maker {
 
   protected onPaste(event: ClipboardEvent): void {
     const files = event.clipboardData?.files;
-    // Without files it is text, for the name. Hidden, the settings are in front.
-    if (!files?.length || this.host.nativeElement.hidden) return;
+    // Text goes to the name, even when a picture comes with it. Hidden, the settings are in front.
+    const text = event.clipboardData?.getData('text/plain');
+    if (!files?.length || text || this.host.nativeElement.hidden) return;
     event.preventDefault();
     this.take(files, false);
   }
@@ -181,12 +185,19 @@ export class Maker {
   protected onEscape(event: Event): void {
     if (this.host.nativeElement.hidden) return;
     event.preventDefault();
-    if (this.pointer === null) this.back.emit();
-    else this.cancelStroke();
+    if (this.pointer !== null) this.cancelStroke();
+    // Elsewhere Esc only hides the panel, so here it must not throw the work away at once.
+    else if (this.size() && this.message() !== DISCARD) this.message.set(DISCARD);
+    else this.leave();
+  }
+
+  /** Not while saving: it would look cancelled. */
+  protected leave(): void {
+    if (!this.saving()) this.back.emit();
   }
 
   protected onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || this.pointer !== null || this.removing()) return;
+    if (event.button !== 0 || this.pointer !== null || this.removing() || this.saving()) return;
     event.preventDefault();
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
     this.pointer = event.pointerId;
@@ -235,6 +246,7 @@ export class Maker {
         this.keep((view) => view.drawImage(mask, 0, 0, view.canvas.width, view.canvas.height));
         this.changed.set(true);
         this.message.set('');
+        this.outcome.set('Fondo quitado.');
       }
       mask.close();
     } catch (error) {
@@ -245,7 +257,9 @@ export class Maker {
   }
 
   protected undo(): void {
-    if (!this.removing()) this.restore();
+    if (this.removing() || this.saving()) return;
+    this.restore();
+    this.outcome.set('Cambios deshechos.');
   }
 
   /** Shows the picture as it was loaded. */
@@ -262,6 +276,7 @@ export class Maker {
     this.size.set(whole(original));
     this.changed.set(false);
     this.message.set('');
+    this.outcome.set('');
   }
 
   protected async save(event: Event): Promise<void> {
@@ -285,6 +300,8 @@ export class Maker {
   }
 
   private take(files: FileList | null | undefined, named: boolean): void {
+    // The maker is about to close, and the picture would be lost.
+    if (this.saving()) return;
     const file = Array.from(files ?? []).find((file) => file.type.startsWith('image/'));
     if (!file) {
       this.message.set('Eso no es una imagen. Usa PNG, JPG, WebP o GIF.');
@@ -345,6 +362,7 @@ export class Maker {
       });
     }
     this.changed.set(true);
+    this.outcome.set('Imagen recortada.');
   }
 
   /** Makes transparent all that `shape` does not paint. */

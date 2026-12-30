@@ -1,5 +1,5 @@
 <header>
-  <button #backButton type="button" class="icon" aria-label="Volver" (click)="back.emit()">
+  <button #backButton type="button" class="icon" aria-label="Volver" (click)="leave()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
   </button>
   <h1>Crear sticker</h1>
@@ -93,4 +93,4 @@
 @if (message()) {
   <p class="notice" aria-hidden="true">{{ message() }}</p>
 }
-<p class="sr-only" aria-live="polite">{{ message() }}</p>
+<p class="sr-only" aria-live="polite">{{ message() || outcome() }}</p>

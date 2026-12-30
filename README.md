@@ -30,7 +30,7 @@
 - **Stickers and GIFs** from KLIPY as soon as you install it, with trending and search. GIPHY is optional.
 - **Your own stickers:** point it to a folder with PNG, WebP, GIF or JPG files, subfolders included.
 - **Sticker maker:** drop or paste a picture, remove its background with one click or cut it by hand, and save it to your folder. It all happens on your PC.
-- **Favorites**, full keyboard control, and light and dark themes.
+- **Favorites**, keyboard control for searching and pasting, and light and dark themes.
 - **Light on your PC:** about 11 ms to show the window, and about 0.4 % of one CPU core while hidden. See [the measurements](docs/compatibility.md#performance).
 
 <table>
@@ -134,7 +134,7 @@ Seen in the message box, before sending, except the Slack animation; animations 
 ## Privacy
 
 - No account, no telemetry and no server of ours.
-- **From the first time you open the panel**, it asks KLIPY, or GIPHY if you chose it, for what is trending. Your searches go straight to that provider from your PC.
+- **From the first start**, the app asks KLIPY, or GIPHY if you chose it, for what is trending: when it starts and when you open the panel. Your searches go straight to that provider from your PC.
   Previews load from its servers and are not kept on disk.
 - **What you type on the home tab is also sent to that provider.** To search only your own folder, use the **Míos** tab.
 - The favorites tab asks each provider you have favorites from.

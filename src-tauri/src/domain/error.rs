@@ -6,7 +6,9 @@ use serde::ser::{Serialize, SerializeStruct, Serializer};
 pub enum AppError {
     #[error("Falta la clave de {0}. Agrégala en Ajustes.")]
     NoKey(Provider),
-    #[error("{0} rechazó la clave. Revísala en Ajustes.")]
+    #[error(
+        "{0} rechazó la clave. Busca una versión nueva de StickyPicky o revisa la tuya en Ajustes."
+    )]
     InvalidKey(Provider),
     #[error("{0} recibió demasiadas búsquedas. Espera un momento.")]
     RateLimited(Provider),
