@@ -5,9 +5,9 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
 };
-use windows::core::Interface;
+use windows::core::{Interface, HSTRING};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible, ShowWindow, SW_HIDE};
 
 use super::focus::FocusTarget;
 
@@ -41,6 +41,21 @@ fn clamp_to(area: Area, cursor: (i32, i32), size: (i32, i32)) -> (i32, i32) {
     let x = cursor.0.min(area.x + area.width - size.0).max(area.x);
     let y = cursor.1.min(area.y + area.height - size.1).max(area.y);
     (x, y)
+}
+
+/// `tauri-plugin-single-instance` leaves its message window visible, so apps that share the screen
+/// offer it as an empty window. Hidden, it still gets its messages.
+pub fn hide_instance_window(app: &AppHandle) {
+    let id = &app.config().identifier;
+    let class = HSTRING::from(format!("{id}-sic"));
+    let name = HSTRING::from(format!("{id}-siw"));
+    // SAFETY: both strings outlive the call, and the window belongs to this process.
+    match unsafe { FindWindowW(&class, &name) } {
+        Ok(window) => {
+            let _ = unsafe { ShowWindow(window, SW_HIDE) };
+        }
+        Err(error) => eprintln!("could not hide the single-instance window: {error}"),
+    }
 }
 
 pub fn panel(app: &AppHandle) -> Option<WebviewWindow> {

@@ -47,6 +47,7 @@ fn on_tray(app: &AppHandle, action: TrayAction) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let app = app.handle();
+    window::hide_instance_window(app);
     let temp = std::env::temp_dir().join("stickypicky");
     let library = Library::open(&app.path().app_config_dir()?, temp)?;
     if let Some(folder) = library.folder() {
