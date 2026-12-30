@@ -1,4 +1,5 @@
 export type Provider = 'klipy' | 'giphy';
+export type Language = 'es' | 'en';
 /** `klipy` is a KLIPY sticker, `giphy` a GIPHY one. */
 export type StickerSource = 'local' | 'klipy' | 'klipyGif' | 'giphy' | 'giphyGif';
 export type OnlineSource = Exclude<StickerSource, 'local'>;
@@ -45,6 +46,11 @@ export interface Settings {
   accent: string;
   /** The one to use: the saved choice if it has a key, else the other one with a key. */
   provider: Provider;
+  /** The one in use. */
+  language: Language;
+  /** `null` follows Windows. */
+  languageChoice: Language | null;
+  version: string;
 }
 
 export type AppErrorCode =

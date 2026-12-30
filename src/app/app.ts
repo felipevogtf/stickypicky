@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { SettingsStore } from './core/settings-store';
 import { StickerApi } from './core/sticker-api';
+import { language } from './core/texts';
 import { Maker } from './features/maker/maker';
 import { Picker } from './features/picker/picker';
 import { Settings } from './features/settings/settings';
@@ -56,6 +57,9 @@ export class App {
     effect(() => {
       const accent = store.settings()?.accent;
       if (accent) document.documentElement.style.setProperty('--windows-accent', accent);
+    });
+    effect(() => {
+      document.documentElement.lang = language();
     });
     void store.load();
     const api = inject(StickerApi);

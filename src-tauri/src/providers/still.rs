@@ -4,18 +4,23 @@ use std::io::Cursor;
 
 use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, RgbaImage};
 
-use crate::domain::AppError;
+use crate::domain::{AppError, Text};
 
 /// Past this, decoding and the copies made for the clipboard could exhaust the memory.
 const MAX_PIXELS: u64 = 40_000_000;
-const TOO_LARGE: AppError =
-    AppError::Unexpected("La imagen es demasiado grande (máximo 40 megapíxeles).");
+const TOO_LARGE: AppError = AppError::Unexpected(Text::new(
+    "La imagen es demasiado grande (máximo 40 megapíxeles).",
+    "The image is too large (40 megapixels at most).",
+));
 
 fn failed(error: ImageError) -> AppError {
     eprintln!("could not decode the sticker: {error}");
     match error {
         ImageError::Limits(_) => TOO_LARGE,
-        _ => AppError::Unexpected("No se pudo leer la imagen."),
+        _ => AppError::Unexpected(Text::new(
+            "No se pudo leer la imagen.",
+            "The image could not be read.",
+        )),
     }
 }
 

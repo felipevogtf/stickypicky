@@ -13,6 +13,9 @@ const settings: Settings = {
   ownKlipyKey: false,
   accent: '#3f3f3f',
   provider: 'klipy',
+  language: 'es',
+  languageChoice: null,
+  version: '1.1.0',
 };
 
 describe('App', () => {
@@ -31,6 +34,7 @@ describe('App', () => {
     const host: HTMLElement = fixture.nativeElement;
     document.body.append(host);
     await fixture.whenStable();
+    expect(document.documentElement.lang).toBe('es');
 
     host.querySelector<HTMLButtonElement>('[aria-label="Ajustes"]')!.click();
     await fixture.whenStable();

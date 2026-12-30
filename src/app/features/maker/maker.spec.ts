@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Sticker } from '../../core/models';
 import { StickerApi } from '../../core/sticker-api';
+import { language } from '../../core/texts';
 import { Maker } from './maker';
 
 const sticker: Sticker = {
@@ -94,6 +95,7 @@ describe('Maker', () => {
   }
 
   beforeEach(() => {
+    language.set('es');
     vi.resetAllMocks();
     alpha = 255;
     text = '';
@@ -298,6 +300,20 @@ describe('Maker', () => {
     expect(message()).toBe('¿Descartar imagen? Esc');
     escape();
     expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no message behind in the previous language', async () => {
+    await create();
+    await drop(file('cat.png'));
+    escape();
+    await settle();
+    expect(message()).toBe('¿Descartar imagen? Esc');
+    language.set('en');
+    await settle();
+    expect(message()).toBe('');
+    escape();
+    await settle();
+    expect(message()).toBe('Discard image? Esc');
   });
 
   it('saves once, at most 512 px a side', async () => {

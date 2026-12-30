@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
 use super::animation::is_animated;
-use crate::domain::{AppError, ResolvedSticker, Sticker, StickerSource};
+use crate::domain::{AppError, ResolvedSticker, Sticker, StickerSource, Text};
 
 const EXTENSIONS: [&str; 5] = ["png", "webp", "gif", "jpg", "jpeg"];
 // shortcut: the scan stops at 5000 stickers (or 50 000 entries); add an index when a collection outgrows it.
@@ -159,7 +159,10 @@ pub fn list(folder: Option<&Path>, query: &str) -> Result<Vec<Sticker>, AppError
     }
     let mut found = scan(folder).map_err(|error| {
         eprintln!("could not read the sticker folder: {error}");
-        AppError::Unexpected("No se pudo leer la carpeta de stickers.")
+        AppError::Unexpected(Text::new(
+            "No se pudo leer la carpeta de stickers.",
+            "The sticker folder could not be read.",
+        ))
     })?;
     found.retain(|item| matches(item, query));
     found.sort_by(|a, b| b.added.cmp(&a.added).then_with(|| a.id.cmp(&b.id)));
@@ -226,12 +229,18 @@ pub fn save(folder: Option<&Path>, name: &str, png: &[u8]) -> Result<Sticker, Ap
         .filter(|folder| folder.is_dir())
         .ok_or(AppError::FolderMissing)?;
     if !png.starts_with(PNG_SIGNATURE) {
-        return Err(AppError::Unexpected("No se pudo leer la imagen."));
+        return Err(AppError::Unexpected(Text::new(
+            "No se pudo leer la imagen.",
+            "The image could not be read.",
+        )));
     }
     super::still::decode(png)?;
     let failed = |error: io::Error| {
         eprintln!("could not save the sticker: {error}");
-        AppError::Unexpected("No se pudo guardar el sticker.")
+        AppError::Unexpected(Text::new(
+            "No se pudo guardar el sticker.",
+            "The sticker could not be saved.",
+        ))
     };
     let (id, mut file) = create_new(folder, &safe_name(name)).map_err(failed)?;
     let path = folder.join(&id);

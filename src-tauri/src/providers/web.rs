@@ -10,7 +10,7 @@ use reqwest::{redirect, Client, Response, Url};
 
 use super::animation::is_animated;
 use super::temp;
-use crate::domain::{AppError, Provider, ResolvedSticker};
+use crate::domain::{AppError, Provider, ResolvedSticker, Text};
 
 const MAX_JSON: usize = 5 * 1024 * 1024;
 const MAX_MEDIA: usize = 15 * 1024 * 1024;
@@ -54,8 +54,14 @@ impl Web {
 
     pub fn unexpected(&self) -> AppError {
         AppError::Unexpected(match self.provider {
-            Provider::Klipy => "KLIPY no respondió como se esperaba.",
-            Provider::Giphy => "GIPHY no respondió como se esperaba.",
+            Provider::Klipy => Text::new(
+                "KLIPY no respondió como se esperaba.",
+                "KLIPY did not answer as expected.",
+            ),
+            Provider::Giphy => Text::new(
+                "GIPHY no respondió como se esperaba.",
+                "GIPHY did not answer as expected.",
+            ),
         })
     }
 
@@ -87,7 +93,10 @@ impl Web {
             .map_err(|error| self.transport_error(error))?
         {
             if body.len() + chunk.len() > limit {
-                return Err(AppError::Unexpected("El sticker es demasiado grande."));
+                return Err(AppError::Unexpected(Text::new(
+                    "El sticker es demasiado grande.",
+                    "The sticker is too large.",
+                )));
             }
             body.extend_from_slice(&chunk);
         }
@@ -142,7 +151,10 @@ impl Web {
         }
         let path = temp::create_gif(&self.temp, title, &bytes).map_err(|error| {
             eprintln!("could not write the temporary sticker: {error}");
-            AppError::Unexpected("No se pudo preparar el sticker animado.")
+            AppError::Unexpected(Text::new(
+                "No se pudo preparar el sticker animado.",
+                "The animated sticker could not be prepared.",
+            ))
         })?;
         temp::delete_after(path.clone(), TEMP_LIFETIME);
         Ok(ResolvedSticker::AsFile(path))

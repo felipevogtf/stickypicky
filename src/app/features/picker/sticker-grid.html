@@ -11,10 +11,10 @@
           <button
             type="button"
             class="more"
-            [attr.aria-label]="'Ver más de ' + section.heading"
+            [attr.aria-label]="texts().moreOf(section.heading)"
             (click)="section.more()"
           >
-            Ver más
+            {{ texts().more }}
           </button>
         }
       </div>
@@ -45,12 +45,12 @@
           <button
             type="button"
             class="create"
-            aria-label="Crear sticker"
+            [attr.aria-label]="texts().createLabel"
             (mousedown)="$event.preventDefault()"
             (click)="createRequested.emit()"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            Crear
+            {{ texts().create }}
           </button>
         }
         <div
@@ -70,7 +70,11 @@
               [id]="cellId(cell.index)"
               [class.active]="cell.index === active()"
               [attr.aria-selected]="cell.index === active()"
-              [attr.aria-label]="cell.sticker.title + (cell.sticker.favorite ? ', favorito' : '')"
+              [attr.aria-label]="
+                cell.sticker.favorite
+                  ? texts().favoriteSticker(cell.sticker.title)
+                  : cell.sticker.title
+              "
             >
               <button
                 type="button"
@@ -102,8 +106,8 @@
                 tabindex="-1"
                 [class.on]="cell.sticker.favorite"
                 [attr.aria-pressed]="cell.sticker.favorite"
-                aria-label="Favorito"
-                title="Favorito (Ctrl + D)"
+                [attr.aria-label]="texts().favorite"
+                [title]="texts().favoriteHint"
                 (mousedown)="$event.preventDefault()"
                 (click)="favoriteToggled.emit(cell.sticker)"
               >

@@ -1,14 +1,21 @@
 <header>
-  <button #backButton type="button" class="icon" aria-label="Volver" (click)="back.emit()">
+  <button
+    #backButton
+    type="button"
+    class="icon"
+    [attr.aria-label]="texts().back"
+    (click)="back.emit()"
+  >
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
   </button>
-  <h1>Ajustes</h1>
+  <h1>{{ texts().settings }}</h1>
 </header>
 
 @if (store.settings(); as settings) {
+  @let t = texts().options;
   <div class="body">
     <section aria-labelledby="shortcut-title">
-      <h2 id="shortcut-title">Atajo para abrir</h2>
+      <h2 id="shortcut-title">{{ t.shortcut }}</h2>
       <div class="line">
         <span class="keys">
           @for (key of recording() ? heldKeys() : shortcutKeys(); track $index) {
@@ -25,25 +32,27 @@
           (keydown)="onRecorderKeydown($event)"
           (blur)="recording.set(false)"
         >
-          {{ recording() ? 'Presiona las teclas…' : 'Cambiar' }}
+          {{ recording() ? t.pressKeys : t.change }}
         </button>
       </div>
-      <p class="hint">Usa Win o Alt, o Ctrl con Shift, más otra tecla. Esc cancela.</p>
+      <p class="hint">{{ t.shortcutHint }}</p>
       <p class="error" role="alert">{{ errorFor('shortcut') }}</p>
     </section>
 
     <section aria-labelledby="folder-title">
-      <h2 id="folder-title">Tu carpeta de stickers</h2>
+      <h2 id="folder-title">{{ t.folder }}</h2>
       <div class="line">
-        <span class="path">{{ settings.folder ?? 'Sin carpeta' }}</span>
-        <button type="button" class="secondary" (click)="chooseFolder()">Elegir carpeta</button>
+        <span class="path">{{ settings.folder ?? t.noFolder }}</span>
+        <button type="button" class="secondary" (click)="chooseFolder()">
+          {{ texts().chooseFolder }}
+        </button>
       </div>
       <p class="error" role="alert">{{ errorFor('folder') }}</p>
     </section>
 
     <section>
       <label class="line">
-        <span>Iniciar con Windows</span>
+        <span>{{ t.autostart }}</span>
         <input
           #autostart
           type="checkbox"
@@ -55,28 +64,48 @@
       <p class="error" role="alert">{{ errorFor('autostart') }}</p>
     </section>
 
+    <section aria-labelledby="language-title">
+      <div class="line">
+        <h2 id="language-title">{{ t.language }}</h2>
+        <div class="choices" role="group" aria-labelledby="language-title">
+          @for (item of languages; track item.id) {
+            <button
+              type="button"
+              [attr.lang]="item.id"
+              [attr.aria-pressed]="item.id === settings.languageChoice"
+              (click)="chooseLanguage(item.id)"
+            >
+              {{ item.name ?? t.automatic }}
+            </button>
+          }
+        </div>
+      </div>
+      <p class="hint">{{ t.languageHint }}</p>
+      <p class="error" role="alert">{{ errorFor('language') }}</p>
+    </section>
+
     <details [open]="advancedOpen">
-      <summary>Avanzado</summary>
+      <summary>{{ t.advanced }}</summary>
       <p class="hint">
         @if (settings.hasKlipyKey && !settings.ownKlipyKey) {
-          KLIPY ya viene incluido. Agrega claves solo si quieres usar las tuyas.
+          {{ t.keyIncluded }}
         } @else {
-          Con tus claves puedes buscar en KLIPY y GIPHY.
+          {{ t.ownKeys }}
         }
       </p>
       @for (provider of providers; track provider.id) {
         <section [attr.aria-labelledby]="'key-title-' + provider.id">
-          <h2 [id]="'key-title-' + provider.id">Clave de {{ provider.name }}</h2>
+          <h2 [id]="'key-title-' + provider.id">{{ t.key(provider.name) }}</h2>
           @if (settings[provider.saved]) {
             <div class="line">
-              <span>Guardada</span>
+              <span>{{ t.keySaved }}</span>
               <button
                 type="button"
                 class="secondary"
-                [attr.aria-label]="'Borrar clave de ' + provider.name"
+                [attr.aria-label]="t.deleteKeyOf(provider.name)"
                 (click)="backButton.focus(); deleteKey(provider.id)"
               >
-                Borrar clave
+                {{ t.deleteKey }}
               </button>
             </div>
           }
@@ -86,33 +115,30 @@
               type="password"
               autocomplete="off"
               [attr.aria-label]="
-                (settings[provider.saved] ? 'Nueva clave de ' : 'Clave de ') + provider.name
+                settings[provider.saved] ? t.newKey(provider.name) : t.key(provider.name)
               "
-              [placeholder]="settings[provider.saved] ? 'Reemplazar clave' : 'Pega tu clave'"
+              [placeholder]="settings[provider.saved] ? t.replaceKey : t.pasteKey"
             />
-            <button
-              type="submit"
-              class="secondary"
-              [attr.aria-label]="'Guardar clave de ' + provider.name"
-            >
-              Guardar
+            <button type="submit" class="secondary" [attr.aria-label]="t.saveKeyOf(provider.name)">
+              {{ texts().save }}
             </button>
           </form>
           <p class="hint">
-            Consíguela en <span class="selectable">{{ provider.site }}</span>
+            {{ t.getKey }} <span class="selectable">{{ provider.site }}</span>
           </p>
           <p class="error" role="alert">{{ errorFor(provider.id) }}</p>
         </section>
       }
     </details>
 
-    <p class="hint">Enter pega · Ctrl + Enter copia · Ctrl + D favorito · Esc cierra</p>
+    <p class="hint">{{ t.keys }}</p>
+    <p class="hint selectable">StickyPicky {{ settings.version }}</p>
   </div>
 } @else if (store.error()) {
   <div class="body">
-    <p>No pudimos leer los ajustes.</p>
+    <p>{{ texts().options.unreadable }}</p>
     <button type="button" class="primary" (click)="backButton.focus(); store.load()">
-      Reintentar
+      {{ texts().retry }}
     </button>
   </div>
 }

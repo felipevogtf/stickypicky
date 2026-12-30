@@ -1,15 +1,16 @@
+@let t = texts().maker;
 <header>
-  <button #backButton type="button" class="icon" aria-label="Volver" (click)="leave()">
+  <button #backButton type="button" class="icon" [attr.aria-label]="texts().back" (click)="leave()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
   </button>
-  <h1>Crear sticker</h1>
+  <h1>{{ t.title }}</h1>
   @if (changed()) {
     <button
       #undoButton
       type="button"
       class="icon undo"
-      aria-label="Deshacer"
-      title="Deshacer"
+      [attr.aria-label]="t.undo"
+      [title]="t.undo"
       (click)="undo()"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -21,9 +22,9 @@
 
 <div class="empty" [hidden]="!!size()">
   <div class="zone">
-    <p>Arrastra una imagen aquí</p>
-    <p class="hint">o pégala con Ctrl + V</p>
-    <button type="button" class="primary" (click)="picker.click()">Elegir imagen</button>
+    <p>{{ t.drop }}</p>
+    <p class="hint">{{ t.paste }}</p>
+    <button type="button" class="primary" (click)="picker.click()">{{ t.choose }}</button>
     <input
       #picker
       type="file"
@@ -32,7 +33,7 @@
       (change)="onFile(picker)"
     />
   </div>
-  <p class="hint">El panel queda abierto mientras creas.</p>
+  <p class="hint">{{ t.staysOpen }}</p>
 </div>
 
 <div class="editor" [hidden]="!size()">
@@ -44,12 +45,7 @@
     (pointercancel)="cancelStroke()"
   >
     <div class="fit">
-      <canvas
-        #view
-        [class.removing]="removing()"
-        role="img"
-        aria-label="Imagen del sticker"
-      ></canvas>
+      <canvas #view [class.removing]="removing()" role="img" [attr.aria-label]="t.picture"></canvas>
       @if (size(); as size) {
         <svg [attr.viewBox]="'0 0 ' + size.width + ' ' + size.height" aria-hidden="true">
           <path class="halo" [attr.d]="outline()" />
@@ -59,11 +55,11 @@
     </div>
   </div>
 
-  <div class="tools" role="group" aria-label="Herramientas">
+  <div class="tools" role="group" [attr.aria-label]="t.tools">
     <!-- A fixed name: the live region says how it goes. -->
     <button
       type="button"
-      aria-label="Automático"
+      [attr.aria-label]="t.automatic"
       [class.busy]="removing()"
       [class.done]="removed()"
       [attr.aria-disabled]="removing()"
@@ -73,15 +69,15 @@
         <svg class="spin" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a9 9 0 1 0 9 9" />
         </svg>
-        <span>Quitando…</span>
+        <span>{{ t.removing }}</span>
       } @else if (removed()) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 5 5 9-11" /></svg>
-        <span>Listo</span>
+        <span>{{ t.removed }}</span>
       } @else {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m4 20 11-11m2-6v4m-2-2h4m1 6v4m-2-2h4M8 4v3M6.5 5.5h3" />
         </svg>
-        <span>Automático</span>
+        <span>{{ t.automatic }}</span>
       }
     </button>
     @for (item of tools; track item.id) {
@@ -92,7 +88,7 @@
         (click)="tool.set(item.id)"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
-        <span>{{ item.label }}</span>
+        <span>{{ t[item.id] }}</span>
       </button>
     }
   </div>
@@ -101,21 +97,23 @@
     <input
       #nameBox
       type="text"
-      aria-label="Nombre"
-      placeholder="Nombre"
+      [attr.aria-label]="t.name"
+      [placeholder]="t.name"
       maxlength="80"
       autocomplete="off"
       spellcheck="false"
       [value]="name()"
       (input)="name.set(nameBox.value)"
     />
-    <button type="submit" class="primary" [attr.aria-disabled]="saving()">Guardar</button>
+    <button type="submit" class="primary" [attr.aria-disabled]="saving()">
+      {{ texts().save }}
+    </button>
   </form>
 </div>
 
 @if (message()) {
   <p class="notice" aria-hidden="true">
-    @if (message() !== discard) {
+    @if (message() !== t.discard) {
       <svg viewBox="0 0 24 24">
         <path d="M12 7v6m0 3.5v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18" />
       </svg>

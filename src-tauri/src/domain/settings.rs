@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use super::{AppError, Provider};
+use super::{AppError, Language, Provider};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +18,11 @@ pub struct Settings {
     pub provider: Provider,
     /// The accent color of Windows, as `#rrggbb`.
     pub accent: String,
+    /// The one in use.
+    pub language: Language,
+    /// `None` follows Windows.
+    pub language_choice: Option<Language>,
+    pub version: String,
 }
 
 /// The chosen provider, unless only the other one has a key.
@@ -60,6 +65,9 @@ mod tests {
             own_klipy_key: false,
             provider: Provider::Giphy,
             accent: "#0078d4".into(),
+            language: Language::En,
+            language_choice: None,
+            version: "1.1.0".into(),
         };
         assert_eq!(
             serde_json::to_value(settings)?,
@@ -72,7 +80,10 @@ mod tests {
                 "hasGiphyKey": true,
                 "ownKlipyKey": false,
                 "provider": "giphy",
-                "accent": "#0078d4"
+                "accent": "#0078d4",
+                "language": "en",
+                "languageChoice": null,
+                "version": "1.1.0"
             })
         );
         Ok(())

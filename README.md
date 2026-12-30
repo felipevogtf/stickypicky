@@ -31,6 +31,7 @@
 - **Your own stickers:** point it to a folder with PNG, WebP, GIF or JPG files, subfolders included.
 - **Sticker maker:** drop or paste a picture, remove its background with one click or cut it by hand, and save it to your folder. It all happens on your PC.
 - **Favorites**, keyboard control for searching and pasting, and the light or dark mode and accent color of Windows.
+- **English and Spanish,** following the language of Windows, or the one you choose.
 - **Light on your PC:** about 11 ms to show the window, and about 0.4 % of one CPU core while hidden. See [the measurements](docs/compatibility.md#performance).
 
 <table>
@@ -64,7 +65,7 @@
   </tr>
 </table>
 
-<sub>Screenshots use sample images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT), CC0 photos from [Wikimedia Commons](https://commons.wikimedia.org) and the author's cat. The interface is in Spanish only for now.</sub>
+<sub>Screenshots use sample images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT), CC0 photos from [Wikimedia Commons](https://commons.wikimedia.org) and the author's cat. They show the app in Spanish.</sub>
 
 ## Install
 
@@ -74,7 +75,7 @@
    You can also [build it yourself](#build-from-source).
 4. The panel opens the first time. After that, StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
 
-To uninstall it, first delete any key you added in **Ajustes > Avanzado** (**Borrar clave**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
+To uninstall it, first delete any key you added in **Settings > Advanced** (**Delete key**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
 and tick the option to delete the app data.
 
 ## Set up
@@ -83,13 +84,13 @@ The installer works right away with KLIPY. Everything here is optional.
 
 ### Make your own stickers
 
-1. In **Ajustes**, choose **Tu carpeta de stickers**.
-2. Open the **Míos** tab and choose **Crear**, or press <kbd>Ctrl</kbd> + <kbd>V</kbd> in the panel with a picture copied.
+1. In **Settings**, choose your folder under **Your sticker folder**.
+2. Open the **Mine** tab and choose **Create**, or press <kbd>Ctrl</kbd> + <kbd>V</kbd> in the panel with a picture copied.
 3. Drop, paste or choose the picture. While you are here, the panel stays open when you click elsewhere.
-4. Cut it with **Automático** (removes the background), **Lápiz** (draw around it) or **Marco** (a rectangle).
-5. Give it a name and choose **Guardar**. It is saved as a transparent PNG of up to 512 pixels per side.
+4. Cut it with **Automatic** (removes the background), **Pencil** (draw around it) or **Frame** (a rectangle).
+5. Give it a name and choose **Save**. It is saved as a transparent PNG of up to 512 pixels per side.
 
-**Automático** works best with one clear subject. For fine hair or a background of a similar color, use **Lápiz**. Animated pictures become still.
+**Automatic** works best with one clear subject. For fine hair or a background of a similar color, use **Pencil**. Animated pictures become still.
 
 ### Use your own keys
 
@@ -103,17 +104,20 @@ A key of your own adds GIPHY, or replaces the KLIPY one that the app includes.
 
 1. Create an account on the provider's site and create an app there. On GIPHY, choose **API**, not SDK.
 2. Copy the key.
-3. In StickyPicky, open the gear icon (**Ajustes**), then **Avanzado**, paste it under **Clave de KLIPY** or **Clave de GIPHY**, and choose **Guardar**.
+3. In StickyPicky, open the gear icon (**Settings**), then **Advanced**, paste it under **KLIPY key** or **GIPHY key**, and choose **Save**.
 
-With a GIPHY key saved, a KLIPY / GIPHY selector appears in the Stickers and GIF tabs.
+With a GIPHY key saved, a KLIPY / GIPHY selector appears in the Stickers and GIFs tabs.
 
 ### Other settings
 
-| Setting | In the app | What it does |
-|---|---|---|
-| Shortcut | Atajo para abrir | Choose **Cambiar** and press the new keys. It needs `Win` or `Alt`, or `Ctrl` with `Shift` |
-| Sticker folder | Tu carpeta de stickers | Shows your images in **Míos** and on the home tab, when there are any |
-| Start with Windows | Iniciar con Windows | Opens StickyPicky in the tray when you sign in |
+| Setting | What it does |
+|---|---|
+| Shortcut to open | Choose **Change** and press the new keys. It needs `Win` or `Alt`, or `Ctrl` with `Shift` |
+| Your sticker folder | Shows your images in **Mine** and on the home tab, when there are any |
+| Start with Windows | Opens StickyPicky in the tray when you sign in |
+| Language | **Automatic** follows Windows: Spanish if Windows is in Spanish, English for any other language. You can also pick one |
+
+The version you have is at the end of Settings.
 
 ## Keyboard shortcuts
 
@@ -144,7 +148,7 @@ Seen in the message box, before sending, except the Slack animation; animations 
 - No account, no telemetry and no server of ours. This is the summary of the [privacy policy](PRIVACY.md).
 - **From the first start**, the app asks KLIPY, or GIPHY if you chose it, for what is trending: when it starts and when you open the panel. Your searches go straight to that provider from your PC.
   Previews load from its servers and are not kept on disk.
-- **What you type on the home tab is also sent to that provider.** To search only your own folder, use the **Míos** tab.
+- **What you type on the home tab is also sent to that provider.** To search only your own folder, use the **Mine** tab.
 - The favorites tab asks each provider you have favorites from.
 - The pictures you turn into stickers never leave your PC: the background is removed by a small model that comes with the app.
 - The keys you add are stored in Windows Credential Manager, never in a text file.
@@ -154,7 +158,7 @@ Seen in the message box, before sending, except the Slack animation; animations 
 
 ## FAQ
 
-**The shortcut does nothing.** Another app may be using it. Open StickyPicky from the tray icon and choose a different one in **Ajustes**.
+**The shortcut does nothing.** Another app may be using it. Open StickyPicky from the tray icon and choose a different one in **Settings**.
 
 **The sticker was copied but not pasted.** Windows does not let a normal app type into one running as administrator. Press <kbd>Ctrl</kbd> + <kbd>V</kbd> yourself.
 
@@ -162,11 +166,11 @@ Seen in the message box, before sending, except the Slack animation; animations 
 
 **It says the key is not valid or the limit was reached.** If you added a key, check it on the provider's site. The limit resets with time. If the included key stops working, look for a new version.
 
-**How do I close it completely?** Right-click the tray icon and choose **Salir**.
+**How do I close it completely?** Right-click the tray icon and choose **Quit**.
 
 **Does it replace my clipboard?** Yes. Pasting a sticker replaces what you had copied.
 
-**Can I search GIPHY in English?** You can type in any language, but the app currently tells GIPHY that the search is in Spanish.
+**Which language does the search use?** You can type in any language. GIPHY is told that the search is in the language of the app.
 
 **Does it work on Windows 10, macOS or Linux?** It is made for and tested on Windows 11 only.
 
