@@ -239,6 +239,7 @@ export class Maker {
     const request = this.latestLoad;
     const view = this.view().nativeElement;
     this.removing.set(true);
+    this.removed.set(false);
     this.message.set('');
     this.outcome.set('Quitando el fondo…');
     try {
@@ -253,6 +254,7 @@ export class Maker {
       if (request === this.latestLoad) {
         this.keep((view) => view.drawImage(mask, 0, 0, view.canvas.width, view.canvas.height));
         this.changed.set(true);
+        this.message.set('');
         this.outcome.set('Fondo quitado.');
         clearTimeout(this.doneTimer);
         this.removed.set(true);
@@ -265,7 +267,8 @@ export class Maker {
         this.message.set(errorText(error as AppError));
       }
     } finally {
-      this.removing.set(false);
+      // A newer picture already did it, and may be on its own removal.
+      if (request === this.latestLoad) this.removing.set(false);
     }
   }
 
@@ -288,6 +291,7 @@ export class Maker {
     draw(this.view().nativeElement, original, whole(original));
     this.size.set(whole(original));
     this.changed.set(false);
+    this.removed.set(false);
     this.message.set('');
     this.outcome.set('');
   }
@@ -333,7 +337,11 @@ export class Maker {
       // Upright: it follows the EXIF orientation of photos.
       bitmap = await createImageBitmap(blob);
     } catch {
-      if (request === this.latestLoad) this.message.set(UNREADABLE);
+      if (request === this.latestLoad) {
+        this.removing.set(false);
+        this.outcome.set('');
+        this.message.set(UNREADABLE);
+      }
       return;
     }
     try {
@@ -344,6 +352,7 @@ export class Maker {
     }
     const first = !this.size();
     this.name.set(name);
+    this.removing.set(false);
     this.restore();
     if (first) {
       afterNextRender(() => this.toolButtons()[0].nativeElement.focus(), {

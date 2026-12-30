@@ -9,7 +9,7 @@ protocol.
 | `src-tauri/src/domain` | Types, errors and paste rules | Tauri, Windows, network, disk |
 | `src-tauri/src/providers` | Where stickers come from: local folder, KLIPY and GIPHY. `web.rs` is what the last two share | Tauri, window, clipboard |
 | `src-tauri/src/storage` | Settings, favorites and keys | Tauri |
-| `src-tauri/src/platform` | Shortcut, window, focus, clipboard, pasting, tray and background removal | `providers`, `storage` |
+| `src-tauri/src/platform` | Shortcut, window, focus, clipboard, pasting, tray, accent color and background removal | `providers`, `storage` |
 | `src-tauri/src/commands.rs` | Joins everything; the only part the panel can see | |
 | `src/app/core` | Command client and types | `features` |
 | `src/app/features/*` | Screens | Another `feature`, `@tauri-apps/api` directly |

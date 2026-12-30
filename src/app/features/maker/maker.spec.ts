@@ -241,6 +241,7 @@ describe('Maker', () => {
     expect(button('Automático').textContent!.trim()).toBe('Quitando…');
     expect(host.querySelector('.notice')).toBeNull();
     expect(context.fill).not.toHaveBeenCalled();
+    escape();
     const mask = bitmap(320, 320);
     decode.mockResolvedValueOnce(mask);
     finish(PNG.buffer);
@@ -251,6 +252,7 @@ describe('Maker', () => {
     expect(button('Automático').textContent!.trim()).toBe('Listo');
     button('Deshacer').click();
     await settle();
+    expect(button('Automático').textContent!.trim()).toBe('Automático');
     expect(button('Deshacer')).toBeUndefined();
   });
 
@@ -261,9 +263,22 @@ describe('Maker', () => {
     button('Automático').click();
     await settle();
     await drop(file('b.png'));
+    expect(button('Automático').textContent!.trim()).toBe('Automático');
     finish(PNG.buffer);
     await settle();
     expect(button('Deshacer')).toBeUndefined();
+    // One that cannot be read ends it too, and nothing says that it goes on.
+    api.cutOut.mockImplementationOnce(() => new Promise(() => undefined));
+    button('Automático').click();
+    await settle();
+    decode.mockRejectedValueOnce(new Error('broken'));
+    await drop(file('c.png'));
+    expect(message()).toBe('No se pudo leer la imagen.');
+    expect(button('Automático').textContent!.trim()).toBe('Automático');
+    pointer('down', 1, 1);
+    pointer('up', 1, 1);
+    await settle();
+    expect(message()).toBe('');
     api.cutOut.mockRejectedValue({ code: 'unexpected', message: 'No se pudo quitar el fondo.' });
     button('Automático').click();
     await settle();

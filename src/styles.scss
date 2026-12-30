@@ -138,7 +138,8 @@ input[role='combobox']:focus-visible {
   font-size: 12px;
   pointer-events: none;
 
-  svg {
+  /* The element makes it win over the icons of each component. */
+  &:is(p) svg {
     flex: none;
     width: 16px;
     height: 16px;
