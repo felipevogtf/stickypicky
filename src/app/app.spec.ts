@@ -10,6 +10,7 @@ const settings: Settings = {
   autostart: false,
   hasKlipyKey: false,
   hasGiphyKey: false,
+  ownKlipyKey: false,
   provider: 'klipy',
 };
 

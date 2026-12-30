@@ -19,6 +19,7 @@ const settings: Settings = {
   autostart: false,
   hasKlipyKey: true,
   hasGiphyKey: false,
+  ownKlipyKey: false,
   provider: 'klipy',
 };
 const bothKeys: Settings = { ...settings, hasGiphyKey: true };
@@ -425,6 +426,25 @@ describe('Picker', () => {
     press('Enter');
     await settle();
     expect(api.useSticker.mock.lastCall!.slice(0, 2)).toEqual(['klipy', 's']);
+  });
+
+  it('leaves the own stickers out of home when there is nothing to show from them', async () => {
+    klipy(['s'], ['g']);
+    api.listLocal.mockResolvedValue([]);
+    type('cat');
+    // Until the folder answers, Enter must not skip it.
+    press('Enter');
+    expect(api.useSticker).not.toHaveBeenCalled();
+    await settle();
+    const headings = () =>
+      Array.from(fixture.nativeElement.querySelectorAll('h2') as NodeListOf<HTMLElement>, (h) =>
+        h.textContent!.trim(),
+      );
+    expect(headings()).toEqual(['Stickers', 'GIF']);
+    api.listLocal.mockRejectedValue({ code: 'folderMissing', message: '' });
+    type('dog');
+    await settle();
+    expect(headings()).toEqual(['Míos', 'Stickers', 'GIF']);
   });
 
   it('lets a newer choice replace a slow one, showing that it is preparing', async () => {

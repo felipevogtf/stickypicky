@@ -552,7 +552,7 @@ export class Picker {
   private homeSections(): Section[] {
     if (!this.store.settings()) return [];
     // Without a folder there is nothing of theirs to show: the Míos tab asks for it.
-    const mine = this.folder() ? [this.mineHomeSection()] : [];
+    const mine = this.folder() ? this.mineHomeSections() : [];
     const set = this.current();
     const stickers = this.onlineHomeSection(set.homeStickers, 'Stickers', 'stickers');
     // A missing or rejected key is asked for once, under Stickers.
@@ -562,9 +562,16 @@ export class Picker {
     return [...mine, stickers, { ...gifs, attribution: undefined }];
   }
 
-  private mineHomeSection(): Section {
+  /** Nothing at all once the folder answers without stickers. */
+  private mineHomeSections(): Section[] {
     const loading = this.local.shownQuery() === null;
-    return this.homeSection(
+    if (!loading && !this.local.items().length && !this.local.error()) {
+      // Not drawn, but Enter still waits for it.
+      return this.localPending()
+        ? [{ key: 'local', columns: COLUMNS, items: [], pending: true }]
+        : [];
+    }
+    const section = this.homeSection(
       {
         key: 'local',
         heading: 'Míos',
@@ -575,6 +582,7 @@ export class Picker {
       loading ? null : this.mineStatus(),
       'mine',
     );
+    return [section];
   }
 
   private onlineHomeSection(feed: OnlineFeed, heading: string, tab: Tab): Section {

@@ -10,8 +10,10 @@ pub struct Settings {
     pub shortcut_error: Option<AppError>,
     pub folder: Option<String>,
     pub autostart: bool,
+    /// The user's own or the included one.
     pub has_klipy_key: bool,
     pub has_giphy_key: bool,
+    pub own_klipy_key: bool,
     /// The one to search in.
     pub provider: Provider,
 }
@@ -53,6 +55,7 @@ mod tests {
             autostart: true,
             has_klipy_key: false,
             has_giphy_key: true,
+            own_klipy_key: false,
             provider: Provider::Giphy,
         };
         assert_eq!(
@@ -64,6 +67,7 @@ mod tests {
                 "autostart": true,
                 "hasKlipyKey": false,
                 "hasGiphyKey": true,
+                "ownKlipyKey": false,
                 "provider": "giphy"
             })
         );

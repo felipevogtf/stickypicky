@@ -29,12 +29,15 @@ export class Settings {
   protected readonly store = inject(SettingsStore);
 
   protected readonly providers = [
-    { id: 'klipy', name: 'KLIPY', site: 'partner.klipy.com', saved: 'hasKlipyKey' },
+    { id: 'klipy', name: 'KLIPY', site: 'partner.klipy.com', saved: 'ownKlipyKey' },
     { id: 'giphy', name: 'GIPHY', site: 'developers.giphy.com', saved: 'hasGiphyKey' },
   ] as const;
 
   readonly back = output<void>();
   private readonly backButton = viewChild.required<ElementRef<HTMLButtonElement>>('backButton');
+
+  /** Decided once: it must not close by itself after saving a key. */
+  protected readonly advancedOpen = this.store.settings()?.hasKlipyKey === false;
 
   protected readonly recording = signal(false);
   protected readonly held = signal<string[]>([]);

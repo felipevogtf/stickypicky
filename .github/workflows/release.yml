@@ -26,7 +26,12 @@ jobs:
           $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME, app $version" }
       - run: npx --yes npm@11 ci
-      - run: npx tauri build
+      - name: Build with the KLIPY key
+        env:
+          STICKYPICKY_KLIPY_KEY: ${{ secrets.STICKYPICKY_KLIPY_KEY }}
+        run: |
+          if (-not $env:STICKYPICKY_KLIPY_KEY) { throw 'Add the repository secret STICKYPICKY_KLIPY_KEY first' }
+          npx tauri build
       - name: Leave the installer in a draft release
         env:
           GH_TOKEN: ${{ github.token }}

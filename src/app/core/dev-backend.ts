@@ -20,6 +20,7 @@ let settings: Settings = {
   autostart: false,
   hasKlipyKey: state !== 'nokey',
   hasGiphyKey: state !== 'nokey' && state !== 'onekey',
+  ownKlipyKey: false,
   provider: 'klipy',
 };
 
@@ -102,7 +103,11 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   choose_folder: () => update({ folder: 'C:\\Stickers' }),
   set_autostart: ({ enabled }) => update({ autostart: Boolean(enabled) }),
   set_key: ({ provider, key }) =>
-    update(provider === 'giphy' ? { hasGiphyKey: !!key } : { hasKlipyKey: !!key }),
+    update(
+      provider === 'giphy'
+        ? { hasGiphyKey: !!key }
+        : { ownKlipyKey: !!key, hasKlipyKey: !!key || state !== 'nokey' },
+    ),
   set_provider: ({ provider }) => {
     chosen = provider as Provider;
     return update({});
