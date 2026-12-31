@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.microsoft.com/detail/9N45BBS1VML9">Microsoft Store</a> ·
   <a href="https://github.com/felipevogtf/stickypicky/releases">Descargar</a> ·
   <a href="#configuración">Configurar</a> ·
   <a href="#preguntas-frecuentes">Preguntas frecuentes</a> ·
@@ -62,14 +63,20 @@
 
 ## Instalación
 
+**Desde [Microsoft Store](https://apps.microsoft.com/detail/9N45BBS1VML9):** la firma Microsoft y Windows la mantiene al día.
+
+**Desde GitHub:**
+
 1. Abre [Releases](https://github.com/felipevogtf/stickypicky/releases) y descarga `StickyPicky_x.y.z_x64-setup.exe`.
 2. Ejecútalo. Se instala solo para tu usuario, sin permisos de administrador.
 3. El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Si confías en el proyecto, elige **Más información** y
    **Ejecutar de todas formas**. También puedes [compilarlo tú](#compilar).
 4. La primera vez se abre el panel. Después, StickyPicky queda en la bandeja del sistema. Ábrelo con <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd>
 
+Instala solo una de las dos. Si están ambas, solo puede haber una abierta a la vez y cada una tiene sus propios ajustes.
+
 Para desinstalarlo, primero borra las claves que hayas agregado en **Ajustes > Claves de búsqueda** (**Borrar clave**), porque si no Windows las conserva. Luego ve a
-**Configuración > Aplicaciones > Aplicaciones instaladas** y marca la opción de borrar los datos de la app.
+**Configuración > Aplicaciones > Aplicaciones instaladas** y, si lo instalaste desde GitHub, marca la opción de borrar los datos de la app. La versión de Microsoft Store los borra sola.
 
 ## Configuración
 
