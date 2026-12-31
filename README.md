@@ -39,34 +39,34 @@
   <tr>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-        <img src="docs/images/home-light.png" alt="StickyPicky home with your own stickers and online stickers" width="260">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/home-dark.png">
+        <img src="docs/images/en/home-light.png" alt="StickyPicky home with your own stickers and online stickers" width="260">
       </picture><br>Home
     </td>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/gifs-dark.png">
-        <img src="docs/images/gifs-light.png" alt="GIF search tab with the KLIPY and GIPHY selector" width="260">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/gifs-dark.png">
+        <img src="docs/images/en/gifs-light.png" alt="GIF search tab with the KLIPY and GIPHY selector" width="260">
       </picture><br>GIFs
     </td>
   </tr>
   <tr>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/maker-dark.png">
-        <img src="docs/images/maker-light.png" alt="Sticker maker with the background of a cat photo removed" width="260">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/maker-dark.png">
+        <img src="docs/images/en/maker-light.png" alt="Sticker maker with the background of a cat photo removed" width="260">
       </picture><br>Sticker maker
     </td>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-        <img src="docs/images/settings-light.png" alt="Settings with the shortcut, sticker folder and start with Windows" width="260">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/settings-dark.png">
+        <img src="docs/images/en/settings-light.png" alt="Settings with the shortcut, sticker folder and start with Windows" width="260">
       </picture><br>Settings
     </td>
   </tr>
 </table>
 
-<sub>Screenshots use sample images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT), CC0 photos from [Wikimedia Commons](https://commons.wikimedia.org) and the author's cat. They show the app in Spanish.</sub>
+<sub>Screenshots use sample images: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT), CC0 photos from [Wikimedia Commons](https://commons.wikimedia.org) and the author's cat.</sub>
 
 ## Install
 
