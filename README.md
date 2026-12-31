@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.microsoft.com/detail/9N45BBS1VML9">Microsoft Store</a> ·
   <a href="https://github.com/felipevogtf/stickypicky/releases">Download</a> ·
   <a href="#set-up">Set up</a> ·
   <a href="#faq">FAQ</a> ·
@@ -69,14 +70,20 @@
 
 ## Install
 
+**From [Microsoft Store](https://apps.microsoft.com/detail/9N45BBS1VML9):** Microsoft signs it and Windows keeps it up to date.
+
+**From GitHub:**
+
 1. Open [Releases](https://github.com/felipevogtf/stickypicky/releases) and download `StickyPicky_x.y.z_x64-setup.exe`.
 2. Run it. It installs for your user only, without administrator rights.
 3. The installer is not code-signed, so Windows may show "Windows protected your PC". If you trust this project, choose **More info**, then **Run anyway**.
    You can also [build it yourself](#build-from-source).
 4. The panel opens the first time. After that, StickyPicky stays in the system tray. Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>.</kbd> to open it.
 
+Install only one of the two. If both are there, only one can be open at a time and each has its own settings.
+
 To uninstall it, first delete any key you added in **Settings > Search keys** (**Delete key**), because Windows keeps them otherwise. Then use **Settings > Apps > Installed apps**
-and tick the option to delete the app data.
+and, if you installed it from GitHub, tick the option to delete the app data. The Microsoft Store version deletes it by itself.
 
 ## Set up
 
